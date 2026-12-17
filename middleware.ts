@@ -1,21 +1,34 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { ADMIN_HINT_COOKIE, SESSION_COOKIE, verifySessionToken } from '@/lib/session';
 
-export function middleware(request: NextRequest) {
-  // Check if the request is for the admin dashboard (but not login)
-  if (request.nextUrl.pathname.startsWith('/admin/dashboard')) {
-    // Check for session cookie
-    const sessionCookie = request.cookies.get('admin_session');
+export async function middleware(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  const signedIn = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
 
-    if (!sessionCookie) {
-      // Redirect to login if not authenticated
-      return NextResponse.redirect(new URL('/admin/login', request.url));
-    }
+  // /admin is the short, memorable entry point.
+  if (pathname === '/admin' || pathname === '/admin/') {
+    return NextResponse.redirect(new URL(signedIn ? '/admin/dashboard' : '/admin/login', request.url));
+  }
+
+  // Already signed in? Skip the login form.
+  if (pathname.startsWith('/admin/login')) {
+    return signedIn ? NextResponse.redirect(new URL('/admin/dashboard', request.url)) : NextResponse.next();
+  }
+
+  if (pathname.startsWith('/admin/dashboard') && !signedIn) {
+    const login = new URL('/admin/login', request.url);
+    login.searchParams.set('next', pathname + search);
+    const response = NextResponse.redirect(login);
+    // Clear stale/forged cookies so the UI stops showing admin shortcuts.
+    response.cookies.delete(SESSION_COOKIE);
+    response.cookies.delete(ADMIN_HINT_COOKIE);
+    return response;
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: '/admin/dashboard/:path*',
+  matcher: ['/admin', '/admin/:path*'],
 };

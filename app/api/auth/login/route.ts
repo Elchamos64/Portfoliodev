@@ -13,6 +13,8 @@ export async function POST(request: NextRequest) {
     }
 
     if (!verifyPassword(password)) {
+      // Small delay to slow down password guessing.
+      await new Promise((resolve) => setTimeout(resolve, 600));
       return NextResponse.json(
         { error: 'Invalid password' },
         { status: 401 }
