@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { inputClass, labelClass, primaryButton } from '@/components/admin/ui';
 
 export default function AdminLogin() {
   const [password, setPassword] = useState('');
@@ -21,61 +22,55 @@ export default function AdminLogin() {
         body: JSON.stringify({ password }),
       });
 
-      const data = await response.json();
-
       if (response.ok) {
-        router.push('/admin/dashboard');
-      } else {
-        setError(data.error || 'Login failed');
+        // Return to where the admin was headed — but only within /admin (no open redirects).
+        const next = new URLSearchParams(window.location.search).get('next');
+        router.replace(next?.startsWith('/admin/') ? next : '/admin/dashboard');
+        router.refresh();
+        return;
       }
-    } catch (err) {
-      setError('An error occurred. Please try again.');
-    } finally {
-      setLoading(false);
+
+      const data = await response.json().catch(() => ({}));
+      setError(response.status === 401 ? 'Wrong password.' : data.error || 'Sign-in failed.');
+    } catch {
+      setError('Something went wrong. Please try again.');
     }
+    setLoading(false);
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="max-w-md w-full space-y-8 p-8 bg-white rounded-lg shadow-md">
+    <div className="mx-auto max-w-sm px-5 pt-20 pb-8 sm:pt-28">
+      <p className="text-xs font-medium uppercase tracking-wider text-muted">Admin</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground">Sign in</h1>
+      <p className="mt-2 text-sm text-muted">Manage projects and read messages.</p>
+
+      <form onSubmit={handleSubmit} className="mt-8 space-y-4">
         <div>
-          <h2 className="text-center text-3xl font-bold text-gray-900">
-            Admin Login
-          </h2>
-          <p className="mt-2 text-center text-sm text-gray-600">
-            Enter your admin password to continue
-          </p>
+          <label htmlFor="password" className={labelClass}>
+            Password
+          </label>
+          <input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            autoFocus
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={inputClass}
+          />
         </div>
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-          <div>
-            <label htmlFor="password" className="sr-only">
-              Password
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              className="appearance-none rounded-md relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm"
-              placeholder="Admin password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
 
-          {error && (
-            <div className="text-red-600 text-sm text-center">{error}</div>
-          )}
+        {error && (
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            {error}
+          </p>
+        )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {loading ? 'Logging in...' : 'Sign in'}
-          </button>
-        </form>
-      </div>
+        <button type="submit" disabled={loading} className={`${primaryButton} w-full`}>
+          {loading ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
     </div>
   );
 }

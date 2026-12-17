@@ -92,21 +92,16 @@ export default function GitHubContributionGraph() {
 
   if (loading) {
     return (
-      <p className="font-mono text-sm text-muted py-10">
-        <span className="text-accent">$</span> gh contributions --last-year
-        <span className="caret ml-2" aria-hidden="true" />
-      </p>
+      <p className="py-10 text-center text-sm text-muted">Loading contributions…</p>
     );
   }
 
   if (tokenRequired) {
     return (
-      <p className="font-mono text-sm text-center text-muted py-2">
-        {'// add '}
-        <code className="bg-surface-2 border border-border px-1">GITHUB_TOKEN</code>
-        {' to '}
-        <code className="bg-surface-2 border border-border px-1">.env.local</code>
-        {' to enable the contribution graph'}
+      <p className="py-2 text-center text-sm text-muted">
+        Add <code className="font-mono text-foreground">GITHUB_TOKEN</code> to{' '}
+        <code className="font-mono text-foreground">.env.local</code> to enable the contribution
+        graph.
       </p>
     );
   }
@@ -118,20 +113,19 @@ export default function GitHubContributionGraph() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-3 flex-wrap gap-2 font-mono">
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <span className="text-sm text-muted">
-          <span className="text-accent">$</span>{' '}
-          <span className="font-bold text-foreground">
+          <span className="font-medium text-foreground">
             {calendar.totalContributions.toLocaleString()}
           </span>{' '}
           contributions in the last year
         </span>
         <div className="flex items-center gap-1 text-xs text-muted">
-          <span>less</span>
+          <span className="mr-1">Less</span>
           {[0, 2, 5, 8, 11].map((n) => (
-            <div key={n} className={`w-3 h-3 ${getColorClass(n)}`} />
+            <div key={n} className={`w-2.5 h-2.5 rounded-[2px] ${getColorClass(n)}`} />
           ))}
-          <span>more</span>
+          <span className="ml-1">More</span>
         </div>
       </div>
 
@@ -143,7 +137,7 @@ export default function GitHubContributionGraph() {
               return (
                 <div key={i} className="flex-1 min-w-0 overflow-visible">
                   {label && (
-                    <span className="font-mono text-[10px] text-muted whitespace-nowrap">
+                    <span className="text-[10px] text-muted whitespace-nowrap">
                       {label.label}
                     </span>
                   )}
@@ -158,7 +152,7 @@ export default function GitHubContributionGraph() {
               {DAY_LABELS.map((d, i) => (
                 <span
                   key={i}
-                  className="font-mono text-[10px] text-muted text-right pr-1 leading-none"
+                  className="text-[10px] text-muted text-right pr-1 leading-none"
                 >
                   {d}
                 </span>
@@ -176,7 +170,7 @@ export default function GitHubContributionGraph() {
                   return (
                     <div
                       key={di}
-                      className={`w-full aspect-square cursor-default transition-opacity hover:opacity-75 ${getColorClass(day.contributionCount)}`}
+                      className={`w-full aspect-square rounded-[2px] cursor-default hover:opacity-75 ${getColorClass(day.contributionCount)}`}
                       onMouseEnter={(e) => {
                         const rect = e.currentTarget.getBoundingClientRect();
                         setTooltip({
@@ -199,7 +193,7 @@ export default function GitHubContributionGraph() {
       {tooltip && createPortal(
         <div
           ref={tooltipRef}
-          className="fixed z-[9999] px-2 py-1 font-mono text-xs bg-foreground text-background pointer-events-none whitespace-nowrap"
+          className="fixed z-[9999] rounded px-2 py-1 text-xs bg-foreground text-background pointer-events-none whitespace-nowrap"
           style={{
             left: tooltip.x,
             top: tooltip.y,

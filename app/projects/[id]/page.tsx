@@ -3,7 +3,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import dbConnect from '@/lib/mongodb';
 import Project from '@/lib/models/Project';
-import ScrollReveal from '@/components/animations/ScrollReveal';
+import Section from '@/components/Section';
+import AdminEditLink from '@/components/admin/AdminEditLink';
 
 async function getProject(id: string) {
   try {
@@ -26,87 +27,80 @@ export default async function ProjectDetail({ params }: { params: Promise<{ id: 
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-      <Link
-        href="/projects"
-        className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors mb-8 inline-block"
-      >
-        &larr; Back to Projects
-      </Link>
-
-      <ScrollReveal variant="fade-up">
-        <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-6">
+    <article className="mx-auto max-w-3xl px-5 sm:px-6">
+      <header className="pt-16 pb-12 sm:pt-20">
+        <div className="flex items-center justify-between gap-4">
+          <Link href="/projects" className="text-sm text-muted hover:text-foreground">
+            ← Projects
+          </Link>
+          <AdminEditLink projectId={project._id} />
+        </div>
+        <h1 className="mt-6 text-3xl font-semibold tracking-tight text-foreground">
           {project.title}
         </h1>
-      </ScrollReveal>
+        <p className="mt-3 max-w-xl leading-relaxed text-muted">{project.description}</p>
+        {(project.githubUrl || project.liveUrl) && (
+          <div className="mt-6 flex items-center gap-3 text-sm">
+            {project.liveUrl && (
+              <a
+                href={project.liveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-md bg-foreground px-4 py-2 font-medium text-background hover:opacity-90"
+              >
+                Live demo ↗
+              </a>
+            )}
+            {project.githubUrl && (
+              <a
+                href={project.githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-md border border-border px-4 py-2 text-foreground hover:border-foreground"
+              >
+                Source code ↗
+              </a>
+            )}
+          </div>
+        )}
+      </header>
 
       {project.imageUrl && (
-        <ScrollReveal variant="fade-up" delay={0.1}>
-          <div className="mb-8 rounded-lg overflow-hidden border border-gray-200 dark:border-gray-800 shadow-md">
-            <Image
-              src={project.imageUrl}
-              alt={project.title}
-              width={896}
-              height={384}
-              className="w-full h-96 object-cover"
-            />
-          </div>
-        </ScrollReveal>
+        <div className="mb-12 overflow-hidden rounded-md border border-border bg-surface-2">
+          <Image
+            src={project.imageUrl}
+            alt={project.title}
+            width={1200}
+            height={750}
+            className="h-auto w-full object-cover"
+          />
+        </div>
       )}
 
-      <ScrollReveal variant="fade-up" delay={0.15}>
-        <div className="mb-8">
-          <h2 className="text-2xl font-semibold text-gray-900 dark:text-white mb-4">
-            Technologies Used
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            {project.technologies.map((tech: string, index: number) => (
-              <span
-                key={index}
-                className="px-4 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-full border border-gray-200 dark:border-gray-800"
-              >
-                {tech}
-              </span>
-            ))}
-          </div>
-        </div>
-      </ScrollReveal>
+      <div className="space-y-12">
+        {project.longDescription && (
+          <Section title="Overview">
+            <p className="whitespace-pre-line leading-relaxed text-foreground">
+              {project.longDescription}
+            </p>
+          </Section>
+        )}
 
-      <ScrollReveal variant="fade-up" delay={0.2}>
-        <div className="mb-8">
-          <h2 className="text-2xl font-semibold text-gray-900 dark:text-white mb-4">
-            Description
-          </h2>
-          <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
-            {project.longDescription || project.description}
-          </p>
-        </div>
-      </ScrollReveal>
-
-      <ScrollReveal variant="scale-up" delay={0.25}>
-        <div className="flex gap-4">
-          {project.githubUrl && (
-            <a
-              href={project.githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center px-6 py-3 border border-gray-200 dark:border-gray-800 rounded-lg font-semibold text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-900 transition-all"
-            >
-              View on GitHub
-            </a>
-          )}
-          {project.liveUrl && (
-            <a
-              href={project.liveUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-gray-900 dark:bg-white text-white dark:text-gray-900 px-6 py-3 rounded-lg font-semibold hover:bg-gray-700 dark:hover:bg-gray-200 transition-all"
-            >
-              View Live Demo
-            </a>
-          )}
-        </div>
-      </ScrollReveal>
-    </div>
+        {project.technologies.length > 0 && (
+          <Section title="Built with">
+            <ul className="flex flex-wrap gap-2">
+              {project.technologies.map((tech: string) => (
+                <li
+                  key={tech}
+                  className="rounded-full border border-border px-3 py-1 text-sm text-foreground"
+                >
+                  {tech}
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+      </div>
+    </article>
   );
 }

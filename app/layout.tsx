@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
-import { Press_Start_2P, JetBrains_Mono } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import CommandPalette from "@/components/CommandPalette";
 import SileoToaster from "@/components/SileoToaster";
 
-const pixel = Press_Start_2P({
-  weight: "400",
+const sans = Geist({
   subsets: ["latin"],
-  variable: "--font-pixel",
+  variable: "--font-sans",
   display: "swap",
 });
 
-const mono = JetBrains_Mono({
+const mono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
   display: "swap",
@@ -21,7 +20,7 @@ const mono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "Oscar Ramos",
-  description: "Showcase of my web development projects and skills",
+  description: "Software engineer building full-stack web applications.",
 };
 
 // Apply the saved/preferred theme before first paint to avoid a flash.
@@ -50,15 +49,15 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${pixel.variable} ${mono.variable}`}
+      className={`${sans.variable} ${mono.variable}`}
       suppressHydrationWarning
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="flex flex-col min-h-screen bg-background text-foreground font-mono antialiased">
+      <body className="flex flex-col min-h-screen bg-background text-foreground font-sans antialiased">
         <Navbar />
-        <main className="flex-grow pt-16">{children}</main>
+        <main className="flex-grow">{children}</main>
         <Footer />
         <CommandPalette />
         <SileoToaster />

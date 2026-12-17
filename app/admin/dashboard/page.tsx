@@ -1,235 +1,383 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { sileo } from 'sileo';
+import { FiArrowDown, FiArrowUp } from 'react-icons/fi';
+import TechIcons from '@/components/TechIcons';
+import { AdminHeader, Switch, primaryButton, secondaryButton } from '@/components/admin/ui';
+import type { Contact, Project } from '@/types';
 
-interface Project {
-  _id: string;
-  title: string;
-  description: string;
-  longDescription?: string;
-  technologies: string[];
-  githubUrl?: string;
-  liveUrl?: string;
-  imageUrl?: string;
-  featured: boolean;
-  order: number;
+type Tab = 'projects' | 'messages';
+
+function formatDate(value: string | Date) {
+  return new Date(value).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
 
-interface Contact {
-  _id: string;
-  name: string;
-  email: string;
-  message: string;
-  createdAt: string;
-  read: boolean;
+function Stat({ label, value, onClick }: { label: string; value: number; onClick?: () => void }) {
+  const body = (
+    <>
+      <span className="text-xs font-medium uppercase tracking-wider text-muted">{label}</span>
+      <span className="mt-2 block text-2xl font-semibold tabular-nums text-foreground">{value}</span>
+    </>
+  );
+  const className = 'rounded-2xl border border-border bg-surface p-4 text-left sm:p-5';
+  return onClick ? (
+    <button type="button" onClick={onClick} className={`${className} hover:border-foreground`}>
+      {body}
+    </button>
+  ) : (
+    <div className={className}>{body}</div>
+  );
 }
 
 export default function AdminDashboard() {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [messages, setMessages] = useState<Contact[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<Tab>('projects');
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
+
+  // A 401 means the session expired — send the admin back to sign in.
+  const checkAuth = useCallback(
+    (res: Response) => {
+      if (res.status === 401) {
+        router.replace('/admin/login?next=/admin/dashboard');
+        throw new Error('Session expired');
+      }
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      return res;
+    },
+    [router]
+  );
 
   useEffect(() => {
-    fetchProjects();
-    fetchContacts();
-  }, []);
+    Promise.all([fetch('/api/projects'), fetch('/api/contact')])
+      .then(async ([projectsRes, messagesRes]) => {
+        setProjects(await checkAuth(projectsRes).json());
+        setMessages(await checkAuth(messagesRes).json());
+      })
+      .catch((error) => {
+        console.error('Error loading dashboard:', error);
+        sileo.error({ title: "Couldn't load dashboard" });
+      })
+      .finally(() => setLoading(false));
+  }, [checkAuth]);
 
-  const fetchProjects = async () => {
+  const updateProject = (id: string, changes: Partial<Project>) =>
+    fetch(`/api/projects/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(changes),
+    }).then(checkAuth);
+
+  const toggleFeatured = async (project: Project) => {
+    const featured = !project.featured;
+    const apply = (value: boolean) =>
+      setProjects((ps) => ps.map((p) => (p._id === project._id ? { ...p, featured: value } : p)));
+    apply(featured);
     try {
-      const response = await fetch('/api/projects');
-      if (response.ok) {
-        const data = await response.json();
-        setProjects(data);
-      }
-    } catch (error) {
-      console.error('Error fetching projects:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchContacts = async () => {
-    try {
-      const response = await fetch('/api/contact');
-      if (response.ok) {
-        const data = await response.json();
-        setContacts(data);
-      }
-    } catch (error) {
-      console.error('Error fetching contacts:', error);
-    }
-  };
-
-  const handleLogout = async () => {
-    try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-      router.push('/admin/login');
-    } catch (error) {
-      console.error('Logout error:', error);
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this project?')) return;
-
-    try {
-      const response = await fetch(`/api/projects/${id}`, {
-        method: 'DELETE',
+      await updateProject(project._id, { featured });
+      sileo.success({
+        title: featured ? 'Added to home page' : 'Removed from home page',
+        description: project.title,
       });
-
-      if (response.ok) {
-        setProjects(projects.filter((p) => p._id !== id));
-      } else {
-        alert('Failed to delete project');
-      }
-    } catch (error) {
-      console.error('Error deleting project:', error);
-      alert('Failed to delete project');
+    } catch {
+      apply(!featured);
+      sileo.error({ title: "Couldn't update project" });
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-lg">Loading...</div>
-      </div>
-    );
-  }
+  // Swap with a neighbour, then renumber everything 0..n so orders are unique.
+  const move = async (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= projects.length) return;
+    const previous = projects;
+    const next = [...projects];
+    [next[index], next[target]] = [next[target], next[index]];
+    const renumbered = next.map((p, i) => ({ ...p, order: i }));
+    const changed = renumbered.filter((p) => previous.find((q) => q._id === p._id)?.order !== p.order);
+
+    setProjects(renumbered);
+    setReordering(true);
+    try {
+      await Promise.all(changed.map((p) => updateProject(p._id, { order: p.order })));
+    } catch {
+      setProjects(previous);
+      sileo.error({ title: "Couldn't save the new order" });
+    } finally {
+      setReordering(false);
+    }
+  };
+
+  const deleteProject = async (project: Project) => {
+    if (!confirm(`Delete "${project.title}"? This can't be undone.`)) return;
+    try {
+      await fetch(`/api/projects/${project._id}`, { method: 'DELETE' }).then(checkAuth);
+      setProjects((ps) => ps.filter((p) => p._id !== project._id));
+      sileo.success({ title: 'Project deleted', description: project.title });
+    } catch {
+      sileo.error({ title: "Couldn't delete project" });
+    }
+  };
+
+  const setRead = async (message: Contact, read: boolean) => {
+    const apply = (value: boolean) =>
+      setMessages((ms) => ms.map((m) => (m._id === message._id ? { ...m, read: value } : m)));
+    apply(read);
+    try {
+      await fetch(`/api/contact/${message._id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ read }),
+      }).then(checkAuth);
+    } catch {
+      apply(!read);
+      sileo.error({ title: "Couldn't update message" });
+    }
+  };
+
+  const deleteMessage = async (message: Contact) => {
+    if (!confirm(`Delete the message from ${message.name}? This can't be undone.`)) return;
+    try {
+      await fetch(`/api/contact/${message._id}`, { method: 'DELETE' }).then(checkAuth);
+      setMessages((ms) => ms.filter((m) => m._id !== message._id));
+      sileo.success({ title: 'Message deleted' });
+    } catch {
+      sileo.error({ title: "Couldn't delete message" });
+    }
+  };
+
+  const logout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    router.replace('/admin/login');
+    router.refresh();
+  };
+
+  const featuredCount = projects.filter((p) => p.featured).length;
+  const unreadCount = messages.filter((m) => !m.read).length;
+  const visibleMessages = unreadOnly ? messages.filter((m) => !m.read) : messages;
+
+  const tabClass = (t: Tab) =>
+    `-mb-px flex items-center gap-2 border-b pb-3 ${
+      tab === t ? 'border-foreground text-foreground' : 'border-transparent text-muted hover:text-foreground'
+    }`;
+  const chipClass = (active: boolean) =>
+    `rounded-full border px-3 py-1 text-sm ${
+      active
+        ? 'border-foreground bg-foreground text-background'
+        : 'border-border text-muted hover:border-foreground hover:text-foreground'
+    }`;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16 items-center">
-            <h1 className="text-2xl font-bold text-gray-900">Admin Dashboard</h1>
-            <button
-              onClick={handleLogout}
-              className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900"
-            >
-              Logout
+    <div className="mx-auto max-w-3xl px-5 sm:px-6">
+      <AdminHeader
+        title="Dashboard"
+        actions={
+          <>
+            <Link href="/" className={secondaryButton}>
+              View site
+            </Link>
+            <button type="button" onClick={logout} className={secondaryButton}>
+              Log out
             </button>
-          </div>
-        </div>
-      </nav>
+          </>
+        }
+      />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-6 flex justify-between items-center">
-          <h2 className="text-xl font-semibold text-gray-900">Projects</h2>
-          <button
-            onClick={() => router.push('/admin/dashboard/projects/new')}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-          >
-            Add New Project
-          </button>
-        </div>
+      <div className="grid grid-cols-3 gap-3">
+        <Stat label="Projects" value={projects.length} />
+        <Stat label="On home page" value={featuredCount} />
+        <Stat
+          label="Unread"
+          value={unreadCount}
+          onClick={() => {
+            setTab('messages');
+            setUnreadOnly(true);
+          }}
+        />
+      </div>
 
-        {projects.length === 0 ? (
-          <div className="text-center py-12 bg-white rounded-lg shadow">
-            <p className="text-gray-500">No projects yet. Create your first project!</p>
+      <div role="tablist" className="mt-10 flex gap-6 border-b border-border text-sm">
+        <button role="tab" aria-selected={tab === 'projects'} onClick={() => setTab('projects')} className={tabClass('projects')}>
+          Projects <span className="text-muted">{projects.length}</span>
+        </button>
+        <button role="tab" aria-selected={tab === 'messages'} onClick={() => setTab('messages')} className={tabClass('messages')}>
+          Messages
+          {unreadCount > 0 && (
+            <span className="rounded-full bg-foreground px-1.5 text-[11px] font-medium leading-4 text-background">
+              {unreadCount} new
+            </span>
+          )}
+        </button>
+      </div>
+
+      {loading ? (
+        <p className="py-8 text-sm text-muted">Loading…</p>
+      ) : tab === 'projects' ? (
+        <section className="pt-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted">
+              Use the arrows to set the order. Projects switched to “home page” appear there in this
+              order.
+            </p>
+            <Link href="/admin/dashboard/projects/new" className={primaryButton}>
+              New project
+            </Link>
           </div>
-        ) : (
-          <div className="bg-white shadow overflow-hidden sm:rounded-md">
-            <ul className="divide-y divide-gray-200">
-              {projects.map((project) => (
-                <li key={project._id}>
-                  <div className="px-4 py-4 sm:px-6 hover:bg-gray-50">
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center space-x-3">
-                          <h3 className="text-lg font-medium text-gray-900 truncate">
-                            {project.title}
-                          </h3>
-                          {project.featured && (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                              Featured
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1 text-sm text-gray-500">
-                          {project.description}
-                        </p>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          {project.technologies.map((tech, index) => (
-                            <span
-                              key={index}
-                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800"
-                            >
-                              {tech}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="flex space-x-2 ml-4">
-                        <button
-                          onClick={() =>
-                            router.push(`/admin/dashboard/projects/${project._id}`)
-                          }
-                          className="px-3 py-1 text-sm font-medium text-blue-600 hover:text-blue-800"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDelete(project._id)}
-                          className="px-3 py-1 text-sm font-medium text-red-600 hover:text-red-800"
-                        >
-                          Delete
-                        </button>
-                      </div>
+
+          {projects.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted">
+              No projects yet — create your first one.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border rounded-2xl border border-border">
+              {projects.map((project, i) => (
+                <li key={project._id} className="flex gap-3 p-4 sm:gap-4 sm:p-5">
+                  <div className="flex flex-col text-muted">
+                    <button
+                      type="button"
+                      aria-label={`Move ${project.title} up`}
+                      disabled={i === 0 || reordering}
+                      onClick={() => move(i, -1)}
+                      className="rounded p-1 hover:text-foreground disabled:opacity-30"
+                    >
+                      <FiArrowUp className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Move ${project.title} down`}
+                      disabled={i === projects.length - 1 || reordering}
+                      onClick={() => move(i, 1)}
+                      className="rounded p-1 hover:text-foreground disabled:opacity-30"
+                    >
+                      <FiArrowDown className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-medium text-foreground">{project.title}</h3>
+                    <p className="mt-0.5 line-clamp-2 text-sm text-muted">{project.description}</p>
+                    <TechIcons names={project.technologies} className="mt-3" />
+
+                    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                      <span className="flex items-center gap-2 text-muted">
+                        <Switch
+                          checked={project.featured}
+                          onChange={() => toggleFeatured(project)}
+                          label={`Show ${project.title} on the home page`}
+                        />
+                        Home page
+                      </span>
+                      <Link href={`/admin/dashboard/projects/${project._id}`} className="text-foreground hover:underline">
+                        Edit
+                      </Link>
+                      <Link href={`/projects/${project._id}`} className="text-muted hover:text-foreground">
+                        View ↗
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => deleteProject(project)}
+                        className="ml-auto text-muted hover:text-red-600 dark:hover:text-red-400"
+                      >
+                        Delete
+                      </button>
                     </div>
                   </div>
                 </li>
               ))}
             </ul>
+          )}
+        </section>
+      ) : (
+        <section className="pt-6">
+          <div className="mb-4 flex gap-2">
+            <button type="button" onClick={() => setUnreadOnly(false)} className={chipClass(!unreadOnly)}>
+              All {messages.length}
+            </button>
+            <button type="button" onClick={() => setUnreadOnly(true)} className={chipClass(unreadOnly)}>
+              Unread {unreadCount}
+            </button>
           </div>
-        )}
 
-        <div className="mt-12">
-          <h2 className="text-xl font-semibold text-gray-900 mb-6">Contact Submissions</h2>
-          {contacts.length === 0 ? (
-            <div className="text-center py-12 bg-white rounded-lg shadow">
-              <p className="text-gray-500">No contact submissions yet.</p>
-            </div>
+          {visibleMessages.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted">
+              {unreadOnly ? 'All caught up — no unread messages.' : 'No messages yet.'}
+            </p>
           ) : (
-            <div className="bg-white shadow overflow-hidden sm:rounded-md">
-              <ul className="divide-y divide-gray-200">
-                {contacts.map((contact) => (
-                  <li key={contact._id}>
-                    <div className="px-4 py-4 sm:px-6 hover:bg-gray-50">
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center space-x-3">
-                            <h3 className="text-lg font-medium text-gray-900">
-                              {contact.name}
-                            </h3>
-                            {!contact.read && (
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                New
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-1 text-sm text-gray-600">
-                            <a href={`mailto:${contact.email}`} className="hover:text-blue-600">
-                              {contact.email}
-                            </a>
-                          </p>
-                          <p className="mt-2 text-sm text-gray-700 whitespace-pre-wrap">
-                            {contact.message}
-                          </p>
-                          <p className="mt-2 text-xs text-gray-500">
-                            {new Date(contact.createdAt).toLocaleString()}
-                          </p>
-                        </div>
-                      </div>
+            <ul className="divide-y divide-border rounded-2xl border border-border">
+              {visibleMessages.map((message) => {
+                const isExpanded = expanded === message._id;
+                return (
+                  <li key={message._id} className="p-4 sm:p-5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="flex items-center gap-2 font-medium text-foreground">
+                        {!message.read && (
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-label="Unread" />
+                        )}
+                        {message.name}
+                      </p>
+                      <time className="shrink-0 text-xs text-muted">{formatDate(message.createdAt)}</time>
+                    </div>
+                    <a href={`mailto:${message.email}`} className="text-sm text-muted hover:text-foreground">
+                      {message.email}
+                    </a>
+                    <p
+                      className={`mt-3 whitespace-pre-wrap text-sm leading-relaxed text-foreground ${
+                        isExpanded ? '' : 'line-clamp-3'
+                      }`}
+                    >
+                      {message.message}
+                    </p>
+                    {message.message.length > 220 && (
+                      <button
+                        type="button"
+                        onClick={() => setExpanded(isExpanded ? null : message._id)}
+                        className="mt-1 text-xs text-muted hover:text-foreground"
+                      >
+                        {isExpanded ? 'Show less' : 'Show more'}
+                      </button>
+                    )}
+                    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                      <a
+                        href={`mailto:${message.email}?subject=${encodeURIComponent('Re: your message')}`}
+                        onClick={() => !message.read && setRead(message, true)}
+                        className="text-foreground hover:underline"
+                      >
+                        Reply
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => setRead(message, !message.read)}
+                        className="text-muted hover:text-foreground"
+                      >
+                        {message.read ? 'Mark unread' : 'Mark read'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteMessage(message)}
+                        className="ml-auto text-muted hover:text-red-600 dark:hover:text-red-400"
+                      >
+                        Delete
+                      </button>
                     </div>
                   </li>
-                ))}
-              </ul>
-            </div>
+                );
+              })}
+            </ul>
           )}
-        </div>
-      </main>
+        </section>
+      )}
     </div>
   );
 }

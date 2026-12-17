@@ -11,7 +11,7 @@ export default function AppleIcon() {
     (
       <div
         style={{
-          fontSize: 88,
+          fontSize: 80,
           background: '#222733',
           width: '100%',
           height: '100%',
@@ -20,11 +20,11 @@ export default function AppleIcon() {
           justifyContent: 'center',
           color: '#e8e8ec',
           fontWeight: 'bold',
-          fontFamily: 'monospace',
-          letterSpacing: '-4px',
+          fontFamily: 'sans-serif',
+          letterSpacing: '-3px',
         }}
       >
-        &gt;_
+        OR
       </div>
     ),
     {

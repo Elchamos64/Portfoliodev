@@ -1,9 +1,14 @@
 'use client';
 
 import { useState, FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { sileo } from 'sileo';
+import TechIcons from '@/components/TechIcons';
+import { getTech } from '@/lib/tech';
+import { Switch, inputClass, labelClass, primaryButton, secondaryButton } from '@/components/admin/ui';
 
-interface Project {
+interface ProjectInput {
   _id?: string;
   title: string;
   description: string;
@@ -17,9 +22,11 @@ interface Project {
 }
 
 interface ProjectFormProps {
-  project?: Project;
+  project?: ProjectInput;
   isEditing?: boolean;
 }
+
+const hintClass = 'mt-1.5 text-xs text-muted';
 
 export default function ProjectForm({ project, isEditing = false }: ProjectFormProps) {
   const router = useRouter();
@@ -38,89 +45,59 @@ export default function ProjectForm({ project, isEditing = false }: ProjectFormP
     order: project?.order || 0,
   });
 
+  const technologies = formData.technologies
+    .split(',')
+    .map((tech) => tech.trim())
+    .filter((tech) => tech.length > 0);
+  const unknownTech = technologies.filter((tech) => !getTech(tech));
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
 
     try {
-      // Parse technologies from comma-separated string
-      const technologiesArray = formData.technologies
-        .split(',')
-        .map((tech) => tech.trim())
-        .filter((tech) => tech.length > 0);
-
-      const projectData = {
-        ...formData,
-        technologies: technologiesArray,
-        order: Number(formData.order),
-      };
-
-      const url = isEditing
-        ? `/api/projects/${project?._id}`
-        : '/api/projects';
-
-      const method = isEditing ? 'PUT' : 'POST';
-
-      const response = await fetch(url, {
-        method,
+      const response = await fetch(isEditing ? `/api/projects/${project?._id}` : '/api/projects', {
+        method: isEditing ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(projectData),
+        body: JSON.stringify({ ...formData, technologies, order: Number(formData.order) }),
       });
 
-      if (response.ok) {
+      if (response.status === 401) {
+        setError('Your session expired. Sign in again in another tab, then save.');
+      } else if (response.ok) {
+        sileo.success({ title: isEditing ? 'Project saved' : 'Project created', description: formData.title });
         router.push('/admin/dashboard');
         router.refresh();
+        return;
       } else {
-        const data = await response.json();
-        setError(data.error || 'Failed to save project');
+        const data = await response.json().catch(() => ({}));
+        setError(data.error || 'Failed to save project.');
       }
     } catch (err) {
-      setError('An error occurred. Please try again.');
       console.error('Error saving project:', err);
-    } finally {
-      setLoading(false);
+      setError('Something went wrong. Please try again.');
     }
+    setLoading(false);
   };
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
-    const { name, value, type } = e.target;
-
-    if (type === 'checkbox') {
-      setFormData({
-        ...formData,
-        [name]: (e.target as HTMLInputElement).checked,
-      });
-    } else {
-      setFormData({
-        ...formData,
-        [name]: value,
-      });
-    }
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setFormData({ ...formData, [name]: value });
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div>
-        <label htmlFor="title" className="block text-sm font-medium text-gray-700">
-          Title *
+        <label htmlFor="title" className={labelClass}>
+          Title
         </label>
-        <input
-          type="text"
-          id="title"
-          name="title"
-          required
-          value={formData.title}
-          onChange={handleChange}
-          className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm text-gray-900"
-        />
+        <input id="title" name="title" required value={formData.title} onChange={handleChange} className={inputClass} />
       </div>
 
       <div>
-        <label htmlFor="description" className="block text-sm font-medium text-gray-700">
-          Short Description *
+        <label htmlFor="description" className={labelClass}>
+          Short description
         </label>
         <textarea
           id="description"
@@ -129,13 +106,14 @@ export default function ProjectForm({ project, isEditing = false }: ProjectFormP
           rows={2}
           value={formData.description}
           onChange={handleChange}
-          className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm text-gray-900"
+          className={inputClass}
         />
+        <p className={hintClass}>Shown on cards and at the top of the project page.</p>
       </div>
 
       <div>
-        <label htmlFor="longDescription" className="block text-sm font-medium text-gray-700">
-          Long Description
+        <label htmlFor="longDescription" className={labelClass}>
+          Overview <span className="font-normal text-muted">(optional)</span>
         </label>
         <textarea
           id="longDescription"
@@ -143,126 +121,118 @@ export default function ProjectForm({ project, isEditing = false }: ProjectFormP
           rows={6}
           value={formData.longDescription}
           onChange={handleChange}
-          className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm text-gray-900"
+          className={`${inputClass} resize-y`}
         />
+        <p className={hintClass}>Longer write-up on the project page. Line breaks are kept.</p>
       </div>
 
       <div>
-        <label htmlFor="technologies" className="block text-sm font-medium text-gray-700">
-          Technologies (comma-separated) *
+        <label htmlFor="technologies" className={labelClass}>
+          Technologies
         </label>
         <input
-          type="text"
           id="technologies"
           name="technologies"
           required
-          placeholder="React, Next.js, TypeScript"
+          placeholder="Next.js, TypeScript, MongoDB"
           value={formData.technologies}
           onChange={handleChange}
-          className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm text-gray-900"
+          className={inputClass}
         />
-        <p className="mt-1 text-sm text-gray-500">
-          Separate technologies with commas
-        </p>
+        {technologies.length > 0 ? (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <span className="text-xs text-muted">Preview</span>
+            <TechIcons names={technologies} />
+          </div>
+        ) : (
+          <p className={hintClass}>Separate with commas.</p>
+        )}
+        {unknownTech.length > 0 && (
+          <p className={hintClass}>
+            No icon for {unknownTech.join(', ')} — {unknownTech.length === 1 ? 'it shows' : 'they show'} as
+            text. Check the spelling, or it may just not be in the icon list.
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <div>
-          <label htmlFor="githubUrl" className="block text-sm font-medium text-gray-700">
+          <label htmlFor="githubUrl" className={labelClass}>
             GitHub URL
           </label>
           <input
             type="url"
             id="githubUrl"
             name="githubUrl"
+            placeholder="https://github.com/…"
             value={formData.githubUrl}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm text-gray-900"
+            className={inputClass}
           />
         </div>
-
         <div>
-          <label htmlFor="liveUrl" className="block text-sm font-medium text-gray-700">
-            Live Demo URL
+          <label htmlFor="liveUrl" className={labelClass}>
+            Live URL
           </label>
           <input
             type="url"
             id="liveUrl"
             name="liveUrl"
+            placeholder="https://…"
             value={formData.liveUrl}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm text-gray-900"
+            className={inputClass}
           />
         </div>
       </div>
 
       <div>
-        <label htmlFor="imageUrl" className="block text-sm font-medium text-gray-700">
-          Image URL
+        <label htmlFor="imageUrl" className={labelClass}>
+          Image <span className="font-normal text-muted">(optional)</span>
         </label>
         <input
-          type="url"
           id="imageUrl"
           name="imageUrl"
+          placeholder="/images/my-project.png"
           value={formData.imageUrl}
           onChange={handleChange}
-          className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm text-gray-900"
+          className={inputClass}
+        />
+        <p className={hintClass}>A path in /public (e.g. /images/my-project.png).</p>
+        {formData.imageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- quick preview of an arbitrary URL
+          <img
+            src={formData.imageUrl}
+            alt=""
+            className="mt-3 aspect-[16/10] w-full max-w-xs rounded-md border border-border bg-surface-2 object-cover"
+          />
+        )}
+      </div>
+
+      <div className="flex items-center justify-between gap-4 rounded-2xl border border-border p-4">
+        <div>
+          <p className="text-sm font-medium text-foreground">Show on home page</p>
+          <p className="text-xs text-muted">Featured projects appear as tiles on the home page.</p>
+        </div>
+        <Switch
+          checked={formData.featured}
+          onChange={(featured) => setFormData({ ...formData, featured })}
+          label="Show on home page"
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-        <div>
-          <label htmlFor="order" className="block text-sm font-medium text-gray-700">
-            Display Order
-          </label>
-          <input
-            type="number"
-            id="order"
-            name="order"
-            value={formData.order}
-            onChange={handleChange}
-            className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm text-gray-900"
-          />
-          <p className="mt-1 text-sm text-gray-500">
-            Lower numbers appear first
-          </p>
-        </div>
-
-        <div className="flex items-center pt-6">
-          <input
-            type="checkbox"
-            id="featured"
-            name="featured"
-            checked={formData.featured}
-            onChange={handleChange}
-            className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-          />
-          <label htmlFor="featured" className="ml-2 block text-sm text-gray-700">
-            Featured Project
-          </label>
-        </div>
-      </div>
-
       {error && (
-        <div className="rounded-md bg-red-50 p-4">
-          <p className="text-sm text-red-800">{error}</p>
-        </div>
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {error}
+        </p>
       )}
 
-      <div className="flex justify-end space-x-3">
-        <button
-          type="button"
-          onClick={() => router.push('/admin/dashboard')}
-          className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-        >
+      <div className="flex justify-end gap-3 border-t border-border pt-6">
+        <Link href="/admin/dashboard" className={secondaryButton}>
           Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={loading}
-          className="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {loading ? 'Saving...' : isEditing ? 'Update Project' : 'Create Project'}
+        </Link>
+        <button type="submit" disabled={loading} className={primaryButton}>
+          {loading ? 'Saving…' : isEditing ? 'Save changes' : 'Create project'}
         </button>
       </div>
     </form>

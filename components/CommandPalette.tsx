@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import TerminalWindow from '@/components/TerminalWindow';
+import { FiSearch } from 'react-icons/fi';
+import { EMAIL, GITHUB_URL, LINKEDIN_URL, RESUME_URL } from '@/lib/site';
 
 interface Command {
   id: string;
-  label: string; // terminal-style command shown in the list
+  label: string;
   hint: string; // short description, right-aligned
   keywords: string; // extra match terms
   run: () => void;
@@ -33,15 +34,15 @@ export default function CommandPalette() {
 
   const commands = useMemo<Command[]>(
     () => [
-      { id: 'home', label: 'cd ~', hint: 'home', keywords: 'home main start', run: () => router.push('/') },
-      { id: 'about', label: 'cd ~/about', hint: 'about me', keywords: 'about bio', run: () => router.push('/about') },
-      { id: 'projects', label: 'cd ~/projects', hint: 'all projects', keywords: 'projects work portfolio', run: () => router.push('/projects') },
-      { id: 'activity', label: 'cd ~/activity', hint: 'github activity', keywords: 'activity github commits graph', run: () => router.push('/activity') },
-      { id: 'contact', label: 'cd ~/contact', hint: 'get in touch', keywords: 'contact message form', run: () => router.push('/contact') },
+      { id: 'home', label: 'Home', hint: 'Go to', keywords: 'home main start', run: () => router.push('/') },
+      { id: 'about', label: 'About', hint: 'Go to', keywords: 'about bio', run: () => router.push('/about') },
+      { id: 'projects', label: 'Projects', hint: 'Go to', keywords: 'projects work portfolio', run: () => router.push('/projects') },
+      { id: 'activity', label: 'Activity', hint: 'Go to', keywords: 'activity github commits graph', run: () => router.push('/activity') },
+      { id: 'contact', label: 'Contact', hint: 'Go to', keywords: 'contact message form', run: () => router.push('/contact') },
       {
         id: 'theme',
-        label: 'toggle --theme',
-        hint: 'light / dark',
+        label: 'Toggle theme',
+        hint: 'Light / dark',
         keywords: 'theme dark light mode toggle',
         run: () => {
           const next = !document.documentElement.classList.contains('dark');
@@ -51,32 +52,39 @@ export default function CommandPalette() {
       },
       {
         id: 'resume',
-        label: 'open resume.pdf',
-        hint: 'download resume',
+        label: 'Resume',
+        hint: 'PDF',
         keywords: 'resume cv pdf download',
-        run: () => window.open('/Oscar_Ramos_Resume.pdf', '_blank'),
+        run: () => window.open(RESUME_URL, '_blank'),
       },
       {
         id: 'github',
-        label: 'open github',
-        hint: 'github.com/Elchamos64',
+        label: 'GitHub',
+        hint: 'Open',
         keywords: 'github code repos',
-        run: () => window.open('https://github.com/Elchamos64', '_blank'),
+        run: () => window.open(GITHUB_URL, '_blank'),
       },
       {
         id: 'linkedin',
-        label: 'open linkedin',
-        hint: 'linkedin profile',
+        label: 'LinkedIn',
+        hint: 'Open',
         keywords: 'linkedin social',
-        run: () => window.open('https://www.linkedin.com/in/oscar-ramos-7aab1a237/', '_blank'),
+        run: () => window.open(LINKEDIN_URL, '_blank'),
+      },
+      {
+        id: 'admin',
+        label: 'Admin',
+        hint: 'Dashboard',
+        keywords: 'admin dashboard login sign in manage edit messages',
+        run: () => router.push('/admin'),
       },
       {
         id: 'email',
-        label: 'mail oscar',
-        hint: 'send an email',
+        label: 'Email',
+        hint: 'Send',
         keywords: 'email mail contact',
         run: () => {
-          window.location.href = 'mailto:oscar.ramos.andres@gmail.com';
+          window.location.href = `mailto:${EMAIL}`;
         },
       },
     ],
@@ -160,61 +168,54 @@ export default function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-start justify-center px-4 pt-[15vh]"
+      className="fixed inset-0 z-[100] flex items-start justify-center bg-black/40 px-4 pt-[15vh]"
       onClick={() => setOpen(false)}
       role="dialog"
       aria-modal="true"
       aria-label="Command palette"
     >
-      <div className="w-full max-w-lg" onClick={(e) => e.stopPropagation()}>
-        <TerminalWindow title="~/oscar-ramos — cmd">
-          {/* Prompt input */}
-          <div className="flex items-center gap-2 border-b border-border px-4 py-3 font-mono text-sm">
-            <span className="text-accent">$</span>
-            <input
-              ref={inputRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={onInputKeyDown}
-              placeholder="type a command…"
-              className="flex-1 bg-transparent text-foreground placeholder:text-muted focus:outline-none"
-              aria-label="Command input"
-            />
-          </div>
+      <div
+        className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-background shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-3 border-b border-border px-4 py-3">
+          <FiSearch className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onInputKeyDown}
+            placeholder="Search or jump to…"
+            className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted focus:outline-none"
+            aria-label="Command input"
+          />
+        </div>
 
-          {/* Results */}
-          <ul ref={listRef} className="max-h-72 overflow-y-auto font-mono text-sm" role="listbox">
-            {filtered.length === 0 && (
-              <li className="px-4 py-3 text-muted">
-                zsh: command not found: {query}
-              </li>
-            )}
-            {filtered.map((cmd, i) => (
-              <li key={cmd.id} role="option" aria-selected={i === selected}>
-                <button
-                  type="button"
-                  data-selected={i === selected}
-                  onClick={() => runCommand(cmd)}
-                  onMouseEnter={() => setSelected(i)}
-                  className={`w-full flex items-baseline justify-between gap-4 px-4 py-2.5 text-left transition-colors ${
-                    i === selected ? 'bg-surface-2 text-foreground' : 'text-muted'
-                  }`}
-                >
-                  <span className="truncate">
-                    <span className={`text-accent ${i === selected ? '' : 'invisible'}`}>&gt; </span>
-                    {cmd.label}
-                  </span>
-                  <span className="text-xs text-muted shrink-0">{cmd.hint}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+        <ul ref={listRef} className="max-h-72 overflow-y-auto p-1.5 text-sm" role="listbox">
+          {filtered.length === 0 && (
+            <li className="px-3 py-2.5 text-muted">No results for &ldquo;{query}&rdquo;</li>
+          )}
+          {filtered.map((cmd, i) => (
+            <li key={cmd.id} role="option" aria-selected={i === selected}>
+              <button
+                type="button"
+                data-selected={i === selected}
+                onClick={() => runCommand(cmd)}
+                onMouseEnter={() => setSelected(i)}
+                className={`flex w-full items-baseline justify-between gap-4 rounded-md px-3 py-2 text-left ${
+                  i === selected ? 'bg-surface-2 text-foreground' : 'text-foreground'
+                }`}
+              >
+                <span className="truncate">{cmd.label}</span>
+                <span className="shrink-0 text-xs text-muted">{cmd.hint}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
 
-          {/* Hint bar */}
-          <div className="border-t border-border px-4 py-2 font-mono text-xs text-muted">
-            ↑↓ select · ↵ run · esc close
-          </div>
-        </TerminalWindow>
+        <div className="border-t border-border px-4 py-2 text-xs text-muted">
+          ↑↓ navigate · ↵ select · esc close
+        </div>
       </div>
     </div>
   );
