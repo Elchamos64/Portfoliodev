@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Project } from '@/types';
-import { FaGithub, FaExternalLinkAlt } from 'react-icons/fa';
+import TechIcons from '@/components/TechIcons';
 
 interface ProjectCardProps {
   project: Project;
@@ -9,52 +9,40 @@ interface ProjectCardProps {
 
 export default function ProjectCard({ project }: ProjectCardProps) {
   return (
-    <div className="group relative flex flex-col border border-border bg-surface font-mono transition-colors hover:border-foreground">
+    <article className="group relative flex flex-col">
       {project.imageUrl && (
-        <div className="h-56 bg-surface-2 overflow-hidden border-b border-border">
+        <div className="mb-4 aspect-[16/10] overflow-hidden rounded-md border border-border bg-surface-2">
           <Image
             src={project.imageUrl}
-            alt={project.title}
-            width={400}
-            height={224}
-            className="w-full h-full object-cover"
+            alt=""
+            width={640}
+            height={400}
+            className="h-full w-full object-cover"
           />
         </div>
       )}
-      <div className="p-6 flex flex-col flex-grow">
-        <h3 className="text-lg font-bold text-foreground mb-2">
-          {/* Stretched link: makes the whole card clickable without nesting anchors */}
-          <Link
-            href={`/projects/${project._id}`}
-            className="hover:text-accent after:absolute after:inset-0 after:content-['']"
-          >
-            <span className="text-muted">&gt; </span>
-            {project.title}
-          </Link>
-        </h3>
-        <p className="text-sm text-muted mb-4 leading-relaxed">
-          {project.description}
-        </p>
-        <div className="flex flex-wrap gap-2 mb-5">
-          {project.technologies.map((tech, index) => (
-            <span
-              key={index}
-              className="px-2 py-0.5 bg-surface-2 text-muted text-xs border border-border"
-            >
-              {tech}
-            </span>
-          ))}
-        </div>
-        <div className="flex items-center gap-3 mt-auto">
+      <h3 className="font-medium text-foreground">
+        {/* Stretched link: makes the whole card clickable without nesting anchors */}
+        <Link
+          href={`/projects/${project._id}`}
+          className="underline-offset-4 group-hover:underline after:absolute after:inset-0 after:content-['']"
+        >
+          {project.title}
+        </Link>
+      </h3>
+      <p className="mt-1.5 text-sm leading-relaxed text-muted">{project.description}</p>
+      {/* z-10 lifts the icons above the stretched link so their tooltips get hover */}
+      <TechIcons names={project.technologies} className="relative z-10 mt-4 self-start" />
+      {(project.githubUrl || project.liveUrl) && (
+        <div className="mt-3 flex items-center gap-4 text-sm">
           {project.githubUrl && (
             <a
               href={project.githubUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="relative z-10 inline-flex items-center gap-2 px-3 py-1.5 border border-border text-sm text-foreground hover:bg-foreground hover:text-background transition-colors"
+              className="relative z-10 text-muted hover:text-foreground"
             >
-              <FaGithub className="w-4 h-4" />
-              code
+              Code ↗
             </a>
           )}
           {project.liveUrl && (
@@ -62,14 +50,13 @@ export default function ProjectCard({ project }: ProjectCardProps) {
               href={project.liveUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="relative z-10 inline-flex items-center gap-2 px-3 py-1.5 bg-foreground text-background text-sm hover:bg-accent transition-colors"
+              className="relative z-10 text-muted hover:text-foreground"
             >
-              <FaExternalLinkAlt className="w-3.5 h-3.5" />
-              live
+              Live ↗
             </a>
           )}
         </div>
-      </div>
-    </div>
+      )}
+    </article>
   );
 }

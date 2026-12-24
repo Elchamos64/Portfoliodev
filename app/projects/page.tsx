@@ -1,119 +1,96 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import ProjectCard from '@/components/ProjectCard';
-import ScrollReveal from '@/components/animations/ScrollReveal';
+import PageHeader from '@/components/PageHeader';
 import { Project } from '@/types';
 
 export default function Projects() {
   const [projects, setProjects] = useState<Project[]>([]);
-  const [filteredProjects, setFilteredProjects] = useState<Project[]>([]);
   const [selectedTech, setSelectedTech] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const fetchProjects = async () => {
-    try {
-      const response = await fetch('/api/projects');
-      if (response.ok) {
-        const data = await response.json();
-        setProjects(data);
-        setFilteredProjects(data);
-      }
-    } catch (error) {
-      console.error('Error fetching projects:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const filterProjects = useCallback(() => {
-    let filtered = projects;
-
-    if (selectedTech !== 'all') {
-      filtered = filtered.filter((project) =>
-        project.technologies.includes(selectedTech)
-      );
-    }
-
-    if (searchQuery) {
-      filtered = filtered.filter((project) =>
-        project.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        project.description.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-    }
-
-    setFilteredProjects(filtered);
-  }, [projects, selectedTech, searchQuery]);
-
   useEffect(() => {
-    fetchProjects();
+    fetch('/api/projects')
+      .then((response) => (response.ok ? response.json() : []))
+      .then(setProjects)
+      .catch((error) => console.error('Error fetching projects:', error))
+      .finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => {
-    filterProjects();
-  }, [filterProjects]);
-
-  const allTechnologies = Array.from(
-    new Set(projects.flatMap((project) => project.technologies))
+  const allTechnologies = useMemo(
+    () => Array.from(new Set(projects.flatMap((project) => project.technologies))),
+    [projects]
   );
 
-  return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-      <ScrollReveal variant="fade-up">
-        <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white mb-8">All Projects</h1>
-      </ScrollReveal>
+  const filteredProjects = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return projects.filter(
+      (project) =>
+        (selectedTech === 'all' || project.technologies.includes(selectedTech)) &&
+        (!query ||
+          project.title.toLowerCase().includes(query) ||
+          project.description.toLowerCase().includes(query))
+    );
+  }, [projects, selectedTech, searchQuery]);
 
-      <div className="mb-8 space-y-4">
+  const chipClass = (active: boolean) =>
+    `rounded-full border px-3 py-1 text-sm ${
+      active
+        ? 'border-foreground bg-foreground text-background'
+        : 'border-border text-muted hover:border-foreground hover:text-foreground'
+    }`;
+
+  return (
+    <div className="mx-auto max-w-3xl px-5 sm:px-6">
+      <PageHeader title="Projects">
+        A selection of things I&apos;ve built.
+      </PageHeader>
+
+      <div className="mb-12 space-y-4">
         <input
-          type="text"
-          placeholder="Search projects..."
+          type="search"
+          placeholder="Search projects"
+          aria-label="Search projects"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full px-4 py-2 border border-gray-200 dark:border-gray-800 rounded-lg focus:ring-2 focus:ring-gray-900 dark:focus:ring-white focus:border-gray-900 dark:focus:border-white bg-white dark:bg-black text-gray-900 dark:text-white"
+          className="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted focus:border-foreground focus:outline-none"
         />
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setSelectedTech('all')}
-            className={`px-4 py-2 rounded-lg font-semibold transition-all ${
-              selectedTech === 'all'
-                ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900'
-                : 'bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-800 hover:border-gray-400 dark:hover:border-gray-600'
-            }`}
-          >
-            All
-          </button>
-          {allTechnologies.map((tech) => (
+        {allTechnologies.length > 0 && (
+          <div className="flex flex-wrap gap-2">
             <button
-              key={tech}
-              onClick={() => setSelectedTech(tech)}
-              className={`px-4 py-2 rounded-lg font-semibold transition-all ${
-                selectedTech === tech
-                  ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900'
-                  : 'bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-800 hover:border-gray-400 dark:hover:border-gray-600'
-              }`}
+              onClick={() => setSelectedTech('all')}
+              aria-pressed={selectedTech === 'all'}
+              className={chipClass(selectedTech === 'all')}
             >
-              {tech}
+              All
             </button>
-          ))}
-        </div>
+            {allTechnologies.map((tech) => (
+              <button
+                key={tech}
+                onClick={() => setSelectedTech(tech)}
+                aria-pressed={selectedTech === tech}
+                className={chipClass(selectedTech === tech)}
+              >
+                {tech}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {loading ? (
-        <p className="text-center text-gray-600 dark:text-gray-400">Loading projects...</p>
+        <p className="text-sm text-muted">Loading projects…</p>
       ) : filteredProjects.length > 0 ? (
-        <ScrollReveal key={`${selectedTech}-${searchQuery}`} variant="fade-up" stagger={0.1}>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {filteredProjects.map((project) => (
-              <ProjectCard key={project._id} project={project} />
-            ))}
-          </div>
-        </ScrollReveal>
+        <div className="grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2">
+          {filteredProjects.map((project) => (
+            <ProjectCard key={project._id} project={project} />
+          ))}
+        </div>
       ) : (
-        <p className="text-center text-gray-600 dark:text-gray-400">
-          No projects found. Try adjusting your filters.
-        </p>
+        <p className="text-sm text-muted">No projects found. Try adjusting your filters.</p>
       )}
     </div>
   );

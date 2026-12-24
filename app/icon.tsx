@@ -11,7 +11,7 @@ export default function Icon() {
     (
       <div
         style={{
-          fontSize: 16,
+          fontSize: 15,
           background: '#222733',
           width: '100%',
           height: '100%',
@@ -20,11 +20,11 @@ export default function Icon() {
           justifyContent: 'center',
           color: '#e8e8ec',
           fontWeight: 'bold',
-          fontFamily: 'monospace',
-          letterSpacing: '-1px',
+          fontFamily: 'sans-serif',
+          letterSpacing: '-0.5px',
         }}
       >
-        &gt;_
+        OR
       </div>
     ),
     {

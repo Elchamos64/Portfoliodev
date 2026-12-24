@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
-import { FiGithub, FiStar, FiGitBranch, FiCode } from 'react-icons/fi';
-import ScrollReveal from '@/components/animations/ScrollReveal';
+import { useEffect, useState } from 'react';
+import { FiStar, FiGitBranch } from 'react-icons/fi';
 import GitHubContributionGraph from '@/components/GitHubContributionGraph';
-import { useEffect } from 'react';
+import PageHeader from '@/components/PageHeader';
+import { GITHUB_URL, GITHUB_USER } from '@/lib/site';
 
 interface Repo {
   id: number;
@@ -31,6 +31,11 @@ interface CommitResult {
 }
 
 type Tab = 'repos' | 'commits';
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'repos', label: 'Repositories' },
+  { id: 'commits', label: 'Commits' },
+];
 
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -63,159 +68,108 @@ export default function ActivityPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const tabClass = (t: Tab) =>
-    `px-4 py-2 rounded-lg font-semibold transition-all ${
-      tab === t
-        ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900'
-        : 'bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-800 hover:border-gray-400 dark:hover:border-gray-600'
-    }`;
-
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-      <ScrollReveal variant="fade-up">
-        <div className="flex items-center gap-3 mb-2">
-          <FiGithub className="w-7 h-7 sm:w-8 sm:h-8 text-gray-900 dark:text-white" />
-          <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white">
-            GitHub Activity
-          </h1>
-        </div>
+    <div className="mx-auto max-w-3xl px-5 sm:px-6">
+      <PageHeader title="Activity">
+        Public repositories and commits from the last 60 days on GitHub as{' '}
+        <a
+          href={GITHUB_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
+        >
+          {GITHUB_USER}
+        </a>
+        .
+      </PageHeader>
 
-      </ScrollReveal>
-
-      <ScrollReveal variant="fade-up" delay={0.1}>
-        <div className="mb-8 p-3 sm:p-5 border border-border bg-surface overflow-x-auto">
-          <div className="min-w-[640px] sm:min-w-0">
-            <GitHubContributionGraph />
-          </div>
+      <div className="overflow-x-auto rounded-md border border-border p-4 sm:p-5">
+        <div className="min-w-[640px] sm:min-w-0">
+          <GitHubContributionGraph />
         </div>
-      </ScrollReveal>
+      </div>
 
-      <ScrollReveal variant="fade-up" delay={0.15}>
-        <div className="flex gap-2 mb-8">
-          <button className={tabClass('repos')} onClick={() => setTab('repos')}>
-            Repositories
-          </button>
-          <button className={tabClass('commits')} onClick={() => setTab('commits')}>
-            Commits
-          </button>
-        </div>
-      </ScrollReveal>
-          <p className="text-gray-600 dark:text-gray-400 mb-8">
-          Public repositories and commits from the last 60 days for{' '}
-          <a
-            href="https://github.com/Elchamos64"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline hover:text-gray-900 dark:hover:text-white transition-colors"
+      <div role="tablist" className="mt-12 flex gap-6 border-b border-border text-sm">
+        {TABS.map(({ id, label }) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`-mb-px border-b pb-3 ${
+              tab === id
+                ? 'border-foreground text-foreground'
+                : 'border-transparent text-muted hover:text-foreground'
+            }`}
           >
-            Elchamos64
-          </a>
-        </p>
-      {loading && (
-        <p className="font-mono text-sm text-muted py-8">
-          <span className="text-accent">$</span> gh fetch --repos --commits --last-60-days
-          <span className="caret ml-2" aria-hidden="true" />
-        </p>
-      )}
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {loading && <p className="py-8 text-sm text-muted">Loading GitHub activity…</p>}
 
       {error && (
-        <p className="font-mono text-sm text-muted py-8">
-          ✗ error: failed to load github data — exit code 1. please try again later.
+        <p className="py-8 text-sm text-muted">
+          Couldn&apos;t load GitHub data right now. Please try again later.
         </p>
       )}
 
-      {/* ── Repos tab ── */}
       {!loading && !error && tab === 'repos' && (
-        <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {repos.map((repo, i) => (
-              <ScrollReveal
-                key={repo.id}
-                variant="fade-up"
-                delay={(i % 3) * 0.08}
-                className="h-full"
-              >
-                <a
-                  href={repo.html_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="h-full flex flex-col p-5 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-black hover:border-gray-400 dark:hover:border-gray-600 hover:-translate-y-1 hover:shadow-md transition-all duration-300 group"
-                >
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <h2 className="font-semibold text-gray-900 dark:text-white group-hover:underline break-all">
-                      {repo.name}
-                    </h2>
-                    <FiGithub className="shrink-0 w-4 h-4 text-gray-400" />
-                  </div>
-
-                  {repo.description && (
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mb-3 line-clamp-2 flex-1">
-                      {repo.description}
-                    </p>
-                  )}
-
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-gray-400 mt-auto">
-                    {repo.language && (
-                      <span className="flex items-center gap-1">
-                        <FiCode className="w-3 h-3" />
-                        {repo.language}
-                      </span>
-                    )}
-                    <span className="flex items-center gap-1">
-                      <FiStar className="w-3 h-3" />
-                      {repo.stargazers_count}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <FiGitBranch className="w-3 h-3" />
-                      {repo.forks_count}
-                    </span>
-                    <span className="ml-auto">{timeAgo(repo.updated_at)}</span>
-                  </div>
-                </a>
-              </ScrollReveal>
-            ))}
-          </div>
-
-        </>
+        <ul className="divide-y divide-border">
+          {repos.length === 0 && (
+            <li className="py-8 text-sm text-muted">No recently updated repositories.</li>
+          )}
+          {repos.map((repo) => (
+            <li key={repo.id}>
+              <a href={repo.html_url} target="_blank" rel="noopener noreferrer" className="group block py-5">
+                <div className="flex items-baseline justify-between gap-4">
+                  <h2 className="break-all font-medium text-foreground underline-offset-4 group-hover:underline">
+                    {repo.name}
+                  </h2>
+                  <span className="shrink-0 text-xs text-muted">{timeAgo(repo.updated_at)}</span>
+                </div>
+                {repo.description && (
+                  <p className="mt-1 line-clamp-2 text-sm text-muted">{repo.description}</p>
+                )}
+                <div className="mt-2 flex items-center gap-4 text-xs text-muted">
+                  {repo.language && <span>{repo.language}</span>}
+                  <span className="flex items-center gap-1">
+                    <FiStar className="h-3 w-3" aria-hidden="true" />
+                    {repo.stargazers_count}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <FiGitBranch className="h-3 w-3" aria-hidden="true" />
+                    {repo.forks_count}
+                  </span>
+                </div>
+              </a>
+            </li>
+          ))}
+        </ul>
       )}
 
-      {/* ── Commits tab ── */}
       {!loading && !error && tab === 'commits' && (
-        <>
-          <div className="flex flex-col gap-3">
-            {commits.length === 0 && (
-              <p className="text-center text-gray-600 dark:text-gray-400">
-                No commits found in the last 60 days.
-              </p>
-            )}
-            {commits.map((c, i) => (
-              <ScrollReveal key={c.sha} variant="fade-up" delay={i * 0.08}>
-                <a
-                  href={c.html_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-start gap-3 p-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-black hover:border-gray-400 dark:hover:border-gray-600 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300 group"
-                >
-                  <span className="font-mono text-xs text-gray-400 shrink-0 pt-0.5 w-16">
-                    {c.sha.slice(0, 7)}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-gray-900 dark:text-white group-hover:underline line-clamp-2">
-                      {c.commit.message.split('\n')[0]}
-                    </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                      {c.repository.name}
-                    </p>
-                  </div>
-                  <span className="text-xs text-gray-400 shrink-0">
-                    {timeAgo(c.commit.author.date)}
-                  </span>
-                </a>
-              </ScrollReveal>
-            ))}
-          </div>
-
-        </>
+        <ul className="divide-y divide-border">
+          {commits.length === 0 && (
+            <li className="py-8 text-sm text-muted">No commits found in the last 60 days.</li>
+          )}
+          {commits.map((c) => (
+            <li key={c.sha}>
+              <a href={c.html_url} target="_blank" rel="noopener noreferrer" className="group flex items-baseline gap-4 py-4">
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-sm text-foreground underline-offset-4 group-hover:underline">
+                    {c.commit.message.split('\n')[0]}
+                  </p>
+                  <p className="mt-1 text-xs text-muted">
+                    {c.repository.name} · <span className="font-mono">{c.sha.slice(0, 7)}</span>
+                  </p>
+                </div>
+                <span className="shrink-0 text-xs text-muted">{timeAgo(c.commit.author.date)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

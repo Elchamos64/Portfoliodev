@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Contact from '@/lib/models/Contact';
+import { verifyAdmin } from '@/lib/auth';
 
 // POST contact form submission
 export async function POST(request: NextRequest) {
@@ -46,8 +47,12 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// GET all contact submissions (for admin use)
-export async function GET() {
+// GET all contact submissions (admin only — these contain visitors' personal info)
+export async function GET(request: NextRequest) {
+  if (!(await verifyAdmin(request))) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   try {
     await dbConnect();
 

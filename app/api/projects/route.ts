@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
 // POST new project
 export async function POST(request: NextRequest) {
   // Check authentication
-  if (!verifyAdmin(request)) {
+  if (!(await verifyAdmin(request))) {
     return NextResponse.json(
       { error: 'Unauthorized' },
       { status: 401 }
