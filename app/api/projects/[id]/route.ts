@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Project from '@/lib/models/Project';
 import { verifyAdmin } from '@/lib/auth';
+import { revalidateProjectPages } from '@/lib/projects';
 
 // GET single project by ID
 export async function GET(
@@ -62,6 +63,7 @@ export async function PUT(
       );
     }
 
+    revalidateProjectPages();
     return NextResponse.json(project);
   } catch (error) {
     console.error('Error updating project:', error);
@@ -98,6 +100,7 @@ export async function DELETE(
       );
     }
 
+    revalidateProjectPages();
     return NextResponse.json({ message: 'Project deleted successfully' });
   } catch (error) {
     console.error('Error deleting project:', error);

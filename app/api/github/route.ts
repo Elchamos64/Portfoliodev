@@ -17,33 +17,20 @@ export async function GET() {
     next: { revalidate: 300 },
   };
 
-  const since = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .split('T')[0];
-
   try {
-    const [reposRes, commitsRes] = await Promise.all([
-      fetch(
-        `https://api.github.com/users/${USERNAME}/repos?sort=updated&per_page=30`,
-        fetchOpts
-      ),
-      fetch(
-        `https://api.github.com/search/commits?q=author:${USERNAME}+committer-date:>${since}&sort=committer-date&order=desc&per_page=100`,
-        fetchOpts
-      ),
-    ]);
+    const reposRes = await fetch(
+      `https://api.github.com/users/${USERNAME}/repos?sort=updated&per_page=30`,
+      fetchOpts
+    );
 
-    if (!reposRes.ok || !commitsRes.ok) {
+    if (!reposRes.ok) {
       return NextResponse.json(
         { error: 'Failed to fetch GitHub data' },
         { status: 502 }
       );
     }
 
-    const repos = await reposRes.json();
-    const commitsData = await commitsRes.json();
-
-    return NextResponse.json({ repos, commits: commitsData.items ?? [] });
+    return NextResponse.json({ repos: await reposRes.json() });
   } catch {
     return NextResponse.json(
       { error: 'Internal server error' },

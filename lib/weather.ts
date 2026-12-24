@@ -1,5 +1,4 @@
 // Current weather from Open-Meteo (free, no API key; data CC BY 4.0 — credit shown on the home page).
-// Cached in memory for 10 minutes so page views don't each hit the API.
 
 export type WeatherKind = 'clear' | 'partly-cloudy' | 'cloudy' | 'fog' | 'drizzle' | 'rain' | 'snow' | 'storm';
 
@@ -9,10 +8,12 @@ export interface Weather {
   isDay: boolean;
   kind: WeatherKind;
   description: string;
+  /** When the reading was taken (ms since epoch). */
+  observedAt: number;
 }
 
-const TTL_MS = 10 * 60 * 1000;
-const cache = new Map<string, { at: number; data: Weather }>();
+/** How long a reading may be reused, in seconds. */
+export const WEATHER_TTL = 600;
 
 // WMO weather interpretation codes → our buckets + a human description.
 function describe(code: number): { kind: WeatherKind; description: string } {
@@ -28,32 +29,31 @@ function describe(code: number): { kind: WeatherKind; description: string } {
   return { kind: 'cloudy', description: 'Cloudy' };
 }
 
-export async function getCurrentWeather(latitude: number, longitude: number): Promise<Weather | null> {
-  const key = `${latitude},${longitude}`;
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.data;
-
+/** `init` decides the caching: pages reuse readings, while /api/weather always asks for a new one. */
+export async function getCurrentWeather(
+  latitude: number,
+  longitude: number,
+  init: RequestInit = { next: { revalidate: WEATHER_TTL } },
+): Promise<Weather | null> {
   try {
     const url =
       'https://api.open-meteo.com/v1/forecast' +
       `?latitude=${latitude}&longitude=${longitude}` +
-      '&current=temperature_2m,weather_code,is_day';
-    const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+      '&current=temperature_2m,weather_code,is_day&timeformat=unixtime';
+    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(3000) });
     if (!res.ok) throw new Error(`Open-Meteo responded ${res.status}`);
 
     const { current } = await res.json();
     const tempC = current.temperature_2m as number;
-    const data: Weather = {
+    return {
       tempC: Math.round(tempC),
       tempF: Math.round((tempC * 9) / 5 + 32),
       isDay: current.is_day === 1,
+      observedAt: (current.time as number) * 1000,
       ...describe(current.weather_code as number),
     };
-    cache.set(key, { at: Date.now(), data });
-    return data;
   } catch (error) {
     console.error('Error fetching weather:', error);
-    // Serve a stale reading rather than nothing if we have one.
-    return hit?.data ?? null;
+    return null;
   }
 }

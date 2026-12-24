@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 function formatTime(timeZone: string, date: Date) {
   const time = new Intl.DateTimeFormat('en-US', {
@@ -51,20 +51,16 @@ function describeDifference(timeZone: string, date: Date) {
 
 /**
  * Live local time for a time zone (updates once a minute, no animation), plus how far
- * ahead/behind the visitor it is. The server renders the time; the comparison needs the
- * visitor's clock, so it fills in after mount.
+ * ahead/behind the visitor it is. The page is pre-built, so a server-rendered time would be out
+ * of date; it's filled in from the visitor's clock before the first paint after mount.
  */
 export default function LocalTime({ timeZone }: { timeZone: string }) {
-  const [now, setNow] = useState(() => new Date());
-  const [difference, setDifference] = useState<string | null>(null);
+  const [now, setNow] = useState<Date | null>(null);
+
+  useLayoutEffect(() => setNow(new Date()), []);
 
   useEffect(() => {
-    const tick = () => {
-      const d = new Date();
-      setNow(d);
-      setDifference(describeDifference(timeZone, d));
-    };
-    tick();
+    const tick = () => setNow(new Date());
     // Re-sync at the top of each minute, then tick every 60s.
     let interval: ReturnType<typeof setInterval> | undefined;
     const timeout = setTimeout(
@@ -78,19 +74,18 @@ export default function LocalTime({ timeZone }: { timeZone: string }) {
       clearTimeout(timeout);
       if (interval) clearInterval(interval);
     };
-  }, [timeZone]);
+  }, []);
 
-  const { time, zone } = formatTime(timeZone, now);
+  const local = now && formatTime(timeZone, now);
 
   return (
     <div>
       <p className="text-2xl font-medium tabular-nums tracking-tight text-foreground">
-        <time suppressHydrationWarning>{time}</time>
+        {/* Non-breaking spaces hold both lines, so nothing shifts when the time appears. */}
+        <time>{local?.time ?? '\u00a0'}</time>
       </p>
-      {/* The comparison fills in after mount; the zone holds the line so nothing shifts. */}
-      <p className="mt-0.5 text-xs text-muted" suppressHydrationWarning>
-        {zone}
-        {difference && ` · ${difference}`}
+      <p className="mt-0.5 text-xs text-muted">
+        {now && local ? `${local.zone} · ${describeDifference(timeZone, now)}` : '\u00a0'}
       </p>
     </div>
   );

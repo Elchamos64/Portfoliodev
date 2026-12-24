@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Project } from '@/types';
 import TechIcons from '@/components/TechIcons';
+import { tile } from '@/lib/bento';
 
 interface ProjectCardProps {
   project: Project;
@@ -9,9 +10,9 @@ interface ProjectCardProps {
 
 export default function ProjectCard({ project }: ProjectCardProps) {
   return (
-    <article className="group relative flex flex-col">
+    <article className={`${tile} group relative flex flex-col hover:border-foreground`}>
       {project.imageUrl && (
-        <div className="mb-4 aspect-[16/10] overflow-hidden rounded-md border border-border bg-surface-2">
+        <div className="mb-5 aspect-[16/10] overflow-hidden rounded-xl bg-surface-2">
           <Image
             src={project.imageUrl}
             alt=""
@@ -21,42 +22,49 @@ export default function ProjectCard({ project }: ProjectCardProps) {
           />
         </div>
       )}
-      <h3 className="font-medium text-foreground">
-        {/* Stretched link: makes the whole card clickable without nesting anchors */}
-        <Link
-          href={`/projects/${project._id}`}
-          className="underline-offset-4 group-hover:underline after:absolute after:inset-0 after:content-['']"
-        >
-          {project.title}
-        </Link>
-      </h3>
-      <p className="mt-1.5 text-sm leading-relaxed text-muted">{project.description}</p>
-      {/* z-10 lifts the icons above the stretched link so their tooltips get hover */}
-      <TechIcons names={project.technologies} className="relative z-10 mt-4 self-start" />
-      {(project.githubUrl || project.liveUrl) && (
-        <div className="mt-3 flex items-center gap-4 text-sm">
-          {project.githubUrl && (
-            <a
-              href={project.githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="relative z-10 text-muted hover:text-foreground"
-            >
-              Code ↗
-            </a>
-          )}
-          {project.liveUrl && (
-            <a
-              href={project.liveUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="relative z-10 text-muted hover:text-foreground"
-            >
-              Live ↗
-            </a>
-          )}
-        </div>
-      )}
+      <div className="flex items-start justify-between gap-4">
+        <h2 className="text-lg font-medium text-foreground">
+          {/* Stretched link: makes the whole card clickable without nesting anchors */}
+          <Link
+            href={`/projects/${project._id}`}
+            className="after:absolute after:inset-0 after:rounded-2xl after:content-['']"
+          >
+            {project.title}
+          </Link>
+        </h2>
+        <span className="text-muted group-hover:text-foreground" aria-hidden="true">
+          ↗
+        </span>
+      </div>
+      <p className="mt-1 text-sm leading-relaxed text-muted">{project.description}</p>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-6">
+        {/* z-10 lifts the icons above the stretched link so their tooltips get hover */}
+        <TechIcons names={project.technologies} className="relative z-10" />
+        {(project.githubUrl || project.liveUrl) && (
+          <div className="flex items-center gap-4 text-sm">
+            {project.githubUrl && (
+              <a
+                href={project.githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="relative z-10 text-muted hover:text-foreground"
+              >
+                Code ↗
+              </a>
+            )}
+            {project.liveUrl && (
+              <a
+                href={project.liveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="relative z-10 text-muted hover:text-foreground"
+              >
+                Live ↗
+              </a>
+            )}
+          </div>
+        )}
+      </div>
     </article>
   );
 }

@@ -37,7 +37,6 @@ export default function CommandPalette() {
       { id: 'home', label: 'Home', hint: 'Go to', keywords: 'home main start', run: () => router.push('/') },
       { id: 'about', label: 'About', hint: 'Go to', keywords: 'about bio', run: () => router.push('/about') },
       { id: 'projects', label: 'Projects', hint: 'Go to', keywords: 'projects work portfolio', run: () => router.push('/projects') },
-      { id: 'activity', label: 'Activity', hint: 'Go to', keywords: 'activity github commits graph', run: () => router.push('/activity') },
       { id: 'contact', label: 'Contact', hint: 'Go to', keywords: 'contact message form', run: () => router.push('/contact') },
       {
         id: 'theme',

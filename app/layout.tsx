@@ -1,20 +1,14 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import CommandPalette from "@/components/CommandPalette";
-import SileoToaster from "@/components/SileoToaster";
+import LazyToaster from "@/components/LazyToaster";
 
 const sans = Geist({
   subsets: ["latin"],
   variable: "--font-sans",
-  display: "swap",
-});
-
-const mono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
   display: "swap",
 });
 
@@ -49,7 +43,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${mono.variable}`}
+      className={sans.variable}
       suppressHydrationWarning
     >
       <head>
@@ -60,7 +54,7 @@ export default function RootLayout({
         <main className="flex-grow">{children}</main>
         <Footer />
         <CommandPalette />
-        <SileoToaster />
+        <LazyToaster />
       </body>
     </html>
   );

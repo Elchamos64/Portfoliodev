@@ -88,6 +88,7 @@ export default function AdminDashboard() {
     apply(featured);
     try {
       await updateProject(project._id, { featured });
+      router.refresh(); // drop prefetched copies of the public pages
       sileo.success({
         title: featured ? 'Added to home page' : 'Removed from home page',
         description: project.title,
@@ -112,6 +113,7 @@ export default function AdminDashboard() {
     setReordering(true);
     try {
       await Promise.all(changed.map((p) => updateProject(p._id, { order: p.order })));
+      router.refresh();
     } catch {
       setProjects(previous);
       sileo.error({ title: "Couldn't save the new order" });
@@ -125,6 +127,7 @@ export default function AdminDashboard() {
     try {
       await fetch(`/api/projects/${project._id}`, { method: 'DELETE' }).then(checkAuth);
       setProjects((ps) => ps.filter((p) => p._id !== project._id));
+      router.refresh();
       sileo.success({ title: 'Project deleted', description: project.title });
     } catch {
       sileo.error({ title: "Couldn't delete project" });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Project from '@/lib/models/Project';
 import { verifyAdmin } from '@/lib/auth';
+import { revalidateProjectPages } from '@/lib/projects';
 
 // GET all projects
 export async function GET(request: NextRequest) {
@@ -42,6 +43,7 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const project = await Project.create(body);
+    revalidateProjectPages();
 
     return NextResponse.json(project, { status: 201 });
   } catch (error) {

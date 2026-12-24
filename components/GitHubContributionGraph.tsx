@@ -2,20 +2,9 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import type { ContributionCalendar } from '@/lib/github';
 
-interface ContributionDay {
-  date: string;
-  contributionCount: number;
-}
-
-interface ContributionWeek {
-  contributionDays: ContributionDay[];
-}
-
-interface ContributionCalendar {
-  totalContributions: number;
-  weeks: ContributionWeek[];
-}
+type ContributionWeek = ContributionCalendar['weeks'][number];
 
 function getColorClass(count: number): string {
   if (count === 0) return 'contrib-0';
@@ -49,10 +38,7 @@ function getMonthLabels(
   return labels;
 }
 
-export default function GitHubContributionGraph() {
-  const [calendar, setCalendar] = useState<ContributionCalendar | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [tokenRequired, setTokenRequired] = useState(false);
+export default function GitHubContributionGraph({ calendar }: { calendar: ContributionCalendar }) {
   const [tooltip, setTooltip] = useState<{
     text: string;
     x: number;
@@ -73,41 +59,6 @@ export default function GitHubContributionGraph() {
     }
   }, [tooltip]);
 
-  useEffect(() => {
-    fetch('/api/github/contributions')
-      .then((res) => {
-        if (res.status === 401) {
-          setTokenRequired(true);
-          return null;
-        }
-        if (!res.ok) throw new Error('failed');
-        return res.json();
-      })
-      .then((data) => {
-        if (data) setCalendar(data);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
-
-  if (loading) {
-    return (
-      <p className="py-10 text-center text-sm text-muted">Loading contributions…</p>
-    );
-  }
-
-  if (tokenRequired) {
-    return (
-      <p className="py-2 text-center text-sm text-muted">
-        Add <code className="font-mono text-foreground">GITHUB_TOKEN</code> to{' '}
-        <code className="font-mono text-foreground">.env.local</code> to enable the contribution
-        graph.
-      </p>
-    );
-  }
-
-  if (!calendar) return null;
-
   const monthLabels = getMonthLabels(calendar.weeks);
   const DAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
 
@@ -116,7 +67,7 @@ export default function GitHubContributionGraph() {
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <span className="text-sm text-muted">
           <span className="font-medium text-foreground">
-            {calendar.totalContributions.toLocaleString()}
+            {calendar.totalContributions.toLocaleString('en-US')}
           </span>{' '}
           contributions in the last year
         </span>

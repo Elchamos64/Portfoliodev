@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { sileo } from 'sileo';
 
 const labelClass = 'block text-sm font-medium text-foreground mb-1.5';
 const inputClass =
@@ -32,6 +31,7 @@ export default function ContactForm() {
     });
 
     try {
+      const { sileo } = await import('sileo'); // LazyToaster has usually loaded this already
       await sileo.promise(submit, {
         loading: { title: 'Sending…' },
         success: {

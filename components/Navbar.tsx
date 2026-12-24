@@ -9,7 +9,6 @@ import { useIsAdmin } from '@/components/admin/useIsAdmin';
 const NAV_LINKS = [
   { href: '/about', label: 'About' },
   { href: '/projects', label: 'Projects' },
-  { href: '/activity', label: 'Activity' },
   { href: '/contact', label: 'Contact' },
 ];
 

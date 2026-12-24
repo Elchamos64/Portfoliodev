@@ -3,12 +3,15 @@ import Link from 'next/link';
 import GitHubContributionGraph from '@/components/GitHubContributionGraph';
 import LocationTile from '@/components/LocationTile';
 import TechIcons, { TechIcon } from '@/components/TechIcons';
+import { bentoGrid, tile, tileLabel as label } from '@/lib/bento';
+import { getContributionCalendar } from '@/lib/github';
+import { getProjects } from '@/lib/projects';
 import { EMAIL, RESUME_URL, SOCIAL_LINKS } from '@/lib/site';
-import dbConnect from '@/lib/mongodb';
-import Project from '@/lib/models/Project';
-import type { Project as ProjectType } from '@/types';
+import profile from '@/public/profile.jpeg';
 
-export const dynamic = 'force-dynamic';
+// Pre-built and refreshed in the background, so visitors never wait on the database, GitHub or
+// the weather API. Admin edits rebuild it right away (see lib/projects.ts).
+export const revalidate = 600;
 
 const STACK = [
   'Next.js',
@@ -21,30 +24,19 @@ const STACK = [
   'Git',
 ];
 
-const tile = 'rounded-2xl border border-border bg-surface p-5 sm:p-6';
-const label = 'text-xs font-medium uppercase tracking-wider text-muted';
-
-async function getFeaturedProjects(): Promise<ProjectType[]> {
-  try {
-    await dbConnect();
-    const projects = await Project.find({ featured: true }).sort({ order: 1, createdAt: -1 }).lean();
-    return JSON.parse(JSON.stringify(projects));
-  } catch (error) {
-    console.error('Error fetching featured projects:', error);
-    return [];
-  }
-}
-
 export default async function Home() {
-  const projects = await getFeaturedProjects();
+  const [projects, calendar] = await Promise.all([
+    getProjects({ featured: true }),
+    getContributionCalendar(),
+  ]);
 
   return (
     <div className="mx-auto max-w-3xl px-5 pt-12 sm:px-6 sm:pt-16">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+      <div className={bentoGrid}>
         {/* Intro */}
         <section className={`${tile} sm:col-span-3`}>
           <Image
-            src="/profile.jpeg"
+            src={profile}
             alt="Oscar Ramos"
             width={56}
             height={56}
@@ -113,11 +105,13 @@ export default async function Home() {
         </section>
 
         {/* GitHub */}
-        <section className={`${tile} overflow-x-auto sm:col-span-4`}>
-          <div className="min-w-[560px] sm:min-w-0">
-            <GitHubContributionGraph />
-          </div>
-        </section>
+        {calendar && (
+          <section className={`${tile} overflow-x-auto sm:col-span-4`}>
+            <div className="min-w-[560px] sm:min-w-0">
+              <GitHubContributionGraph calendar={calendar} />
+            </div>
+          </section>
+        )}
 
         {/* Featured projects — an odd one out spans the full row */}
         {projects.map((p, i) => (
