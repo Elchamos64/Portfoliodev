@@ -1,51 +1,33 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
+import { ApiError, checkId, readJson, requireAdmin, route } from '@/lib/api';
 import dbConnect from '@/lib/mongodb';
 import Contact from '@/lib/models/Contact';
-import { verifyAdmin } from '@/lib/auth';
 
-type Params = { params: Promise<{ id: string }> };
+type Context = { params: Promise<{ id: string }> };
+
+const notFound = () => new ApiError(404, 'Message not found.');
 
 // PATCH — mark a message read/unread. Body: { read: boolean }
-export async function PATCH(request: NextRequest, { params }: Params) {
-  if (!(await verifyAdmin(request))) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+export const PATCH = route('update the message', async (request, { params }: Context) => {
+  await requireAdmin(request);
+  const { id } = await params;
+  checkId(id, 'Message');
+  const { read } = await readJson(request);
+  if (typeof read !== 'boolean') throw new ApiError(400, '`read` must be a boolean');
 
-  try {
-    const { read } = await request.json();
-    if (typeof read !== 'boolean') {
-      return NextResponse.json({ error: '`read` must be a boolean' }, { status: 400 });
-    }
-
-    await dbConnect();
-    const { id } = await params;
-    const contact = await Contact.findByIdAndUpdate(id, { read }, { new: true });
-    if (!contact) {
-      return NextResponse.json({ error: 'Message not found' }, { status: 404 });
-    }
-    return NextResponse.json(contact);
-  } catch (error) {
-    console.error('Error updating message:', error);
-    return NextResponse.json({ error: 'Failed to update message' }, { status: 500 });
-  }
-}
+  await dbConnect();
+  const contact = await Contact.findByIdAndUpdate(id, { read }, { new: true });
+  if (!contact) throw notFound();
+  return NextResponse.json(contact);
+});
 
 // DELETE — remove a message
-export async function DELETE(request: NextRequest, { params }: Params) {
-  if (!(await verifyAdmin(request))) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+export const DELETE = route('delete the message', async (request, { params }: Context) => {
+  await requireAdmin(request);
+  const { id } = await params;
+  checkId(id, 'Message');
 
-  try {
-    await dbConnect();
-    const { id } = await params;
-    const contact = await Contact.findByIdAndDelete(id);
-    if (!contact) {
-      return NextResponse.json({ error: 'Message not found' }, { status: 404 });
-    }
-    return NextResponse.json({ message: 'Message deleted' });
-  } catch (error) {
-    console.error('Error deleting message:', error);
-    return NextResponse.json({ error: 'Failed to delete message' }, { status: 500 });
-  }
-}
+  await dbConnect();
+  if (!(await Contact.findByIdAndDelete(id))) throw notFound();
+  return NextResponse.json({ message: 'Message deleted' });
+});

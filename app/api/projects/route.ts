@@ -1,56 +1,23 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
+import { readJson, requireAdmin, route } from '@/lib/api';
 import dbConnect from '@/lib/mongodb';
 import Project from '@/lib/models/Project';
-import { verifyAdmin } from '@/lib/auth';
-import { revalidateProjectPages } from '@/lib/projects';
+import { getProjects, revalidateProjectPages } from '@/lib/projects';
+import { parseProject } from '@/lib/validate';
 
-// GET all projects
-export async function GET(request: NextRequest) {
-  try {
-    await dbConnect();
+// GET all projects (?featured=true for just the home page ones)
+export const GET = route('load projects', async (request) => {
+  const featured = request.nextUrl.searchParams.get('featured') === 'true';
+  return NextResponse.json(await getProjects(featured ? { featured } : {}));
+});
 
-    const searchParams = request.nextUrl.searchParams;
-    const featured = searchParams.get('featured');
+// POST a new project (admin only)
+export const POST = route('create the project', async (request) => {
+  await requireAdmin(request);
+  const data = parseProject(await readJson(request), { create: true });
 
-    let query = {};
-    if (featured === 'true') {
-      query = { featured: true };
-    }
-
-    const projects = await Project.find(query).sort({ order: 1, createdAt: -1 });
-    return NextResponse.json(projects);
-  } catch (error) {
-    console.error('Error fetching projects:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch projects' },
-      { status: 500 }
-    );
-  }
-}
-
-// POST new project
-export async function POST(request: NextRequest) {
-  // Check authentication
-  if (!(await verifyAdmin(request))) {
-    return NextResponse.json(
-      { error: 'Unauthorized' },
-      { status: 401 }
-    );
-  }
-
-  try {
-    await dbConnect();
-
-    const body = await request.json();
-    const project = await Project.create(body);
-    revalidateProjectPages();
-
-    return NextResponse.json(project, { status: 201 });
-  } catch (error) {
-    console.error('Error creating project:', error);
-    return NextResponse.json(
-      { error: 'Failed to create project' },
-      { status: 500 }
-    );
-  }
-}
+  await dbConnect();
+  const project = await Project.create(data);
+  revalidateProjectPages();
+  return NextResponse.json(project, { status: 201 });
+});

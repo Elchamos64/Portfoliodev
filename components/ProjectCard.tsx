@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import Image from 'next/image';
 import { Project } from '@/types';
+import ProjectImage from '@/components/ProjectImage';
 import TechIcons from '@/components/TechIcons';
 import { tile } from '@/lib/bento';
 
@@ -12,15 +12,14 @@ export default function ProjectCard({ project }: ProjectCardProps) {
   return (
     <article className={`${tile} group relative flex flex-col hover:border-foreground`}>
       {project.imageUrl && (
-        <div className="mb-5 aspect-[16/10] overflow-hidden rounded-xl bg-surface-2">
-          <Image
-            src={project.imageUrl}
-            alt=""
-            width={640}
-            height={400}
-            className="h-full w-full object-cover"
-          />
-        </div>
+        <ProjectImage
+          src={project.imageUrl}
+          alt=""
+          width={640}
+          height={400}
+          frameClassName="mb-5 aspect-[16/10] overflow-hidden rounded-xl bg-surface-2"
+          className="h-full w-full object-cover"
+        />
       )}
       <div className="flex items-start justify-between gap-4">
         <h2 className="text-lg font-medium text-foreground">

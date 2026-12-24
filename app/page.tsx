@@ -86,7 +86,7 @@ export default async function Home() {
             Currently
           </p>
           <p className="mt-4 font-medium text-foreground">Full-Stack Web Developer</p>
-          <p className="text-sm text-muted">DataThink.io · since Sep 2025</p>
+          <p className="text-sm text-muted">DataThink · since Sep 2025</p>
           <Link href="/about" className="mt-4 inline-block text-sm text-muted hover:text-foreground">
             More about me →
           </Link>

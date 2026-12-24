@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { FiGithub } from 'react-icons/fi';
 import ProjectForm from '@/components/ProjectForm';
-import { AdminHeader } from '@/components/admin/ui';
+import { AdminHeader, LoadError } from '@/components/admin/ui';
+import { errorMessage, request } from '@/lib/request';
 
 interface GitHubRepo {
   id: number;
@@ -22,24 +23,24 @@ export default function NewProject() {
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
   const [showImport, setShowImport] = useState(false);
   const [loadingRepos, setLoadingRepos] = useState(false);
-  const [repoError, setRepoError] = useState(false);
+  const [repoError, setRepoError] = useState('');
   const [selectedRepo, setSelectedRepo] = useState<GitHubRepo | null>(null);
 
-  const toggleImport = async () => {
-    if (!showImport && repos.length === 0) {
-      setLoadingRepos(true);
-      setRepoError(false);
-      try {
-        const res = await fetch('/api/github');
-        if (!res.ok) throw new Error('fetch failed');
-        setRepos((await res.json()).repos);
-      } catch {
-        setRepoError(true);
-      } finally {
-        setLoadingRepos(false);
-      }
+  const loadRepos = async () => {
+    setLoadingRepos(true);
+    setRepoError('');
+    try {
+      setRepos((await request<{ repos: GitHubRepo[] }>('/api/github')).repos);
+    } catch (err) {
+      setRepoError(errorMessage(err));
+    } finally {
+      setLoadingRepos(false);
     }
-    setShowImport((prev) => !prev);
+  };
+
+  const toggleImport = () => {
+    if (!showImport && repos.length === 0) loadRepos();
+    setShowImport(!showImport);
   };
 
   const prefilledProject = selectedRepo
@@ -84,7 +85,7 @@ export default function NewProject() {
             {loadingRepos ? (
               <p className="p-3 text-sm text-muted">Loading repositories…</p>
             ) : repoError ? (
-              <p className="p-3 text-sm text-muted">Couldn&apos;t load repositories (check GITHUB_TOKEN).</p>
+              <LoadError message={repoError} onRetry={loadRepos} />
             ) : repos.length === 0 ? (
               <p className="p-3 text-sm text-muted">No repositories found.</p>
             ) : (

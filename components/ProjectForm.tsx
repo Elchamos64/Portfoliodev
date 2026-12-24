@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { sileo } from 'sileo';
 import TechIcons from '@/components/TechIcons';
+import { RequestError, errorMessage, request } from '@/lib/request';
 import { getTech } from '@/lib/tech';
 import { Switch, inputClass, labelClass, primaryButton, secondaryButton } from '@/components/admin/ui';
 
@@ -57,28 +58,23 @@ export default function ProjectForm({ project, isEditing = false }: ProjectFormP
     setLoading(true);
 
     try {
-      const response = await fetch(isEditing ? `/api/projects/${project?._id}` : '/api/projects', {
-        method: isEditing ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, technologies, order: Number(formData.order) }),
-      });
-
-      if (response.status === 401) {
-        setError('Your session expired. Sign in again in another tab, then save.');
-      } else if (response.ok) {
-        sileo.success({ title: isEditing ? 'Project saved' : 'Project created', description: formData.title });
-        router.push('/admin/dashboard');
-        router.refresh();
-        return;
-      } else {
-        const data = await response.json().catch(() => ({}));
-        setError(data.error || 'Failed to save project.');
-      }
+      await request(
+        isEditing ? `/api/projects/${project?._id}` : '/api/projects',
+        isEditing ? 'PUT' : 'POST',
+        { ...formData, technologies, order: Number(formData.order) }
+      );
+      sileo.success({ title: isEditing ? 'Project saved' : 'Project created', description: formData.title });
+      router.push('/admin/dashboard');
+      router.refresh();
     } catch (err) {
-      console.error('Error saving project:', err);
-      setError('Something went wrong. Please try again.');
+      // Stay on the page so nothing typed is lost.
+      setError(
+        err instanceof RequestError && err.status === 401
+          ? 'Your session expired. Sign in again in another tab, then save.'
+          : errorMessage(err)
+      );
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -198,13 +194,14 @@ export default function ProjectForm({ project, isEditing = false }: ProjectFormP
           onChange={handleChange}
           className={inputClass}
         />
-        <p className={hintClass}>A path in /public (e.g. /images/my-project.png).</p>
+        <p className={hintClass}>A path in /public (e.g. /images/my-project.png) or a full https:// link.</p>
         {formData.imageUrl && (
           // eslint-disable-next-line @next/next/no-img-element -- quick preview of an arbitrary URL
           <img
+            key={formData.imageUrl}
             src={formData.imageUrl}
-            alt=""
-            className="mt-3 aspect-[16/10] w-full max-w-xs rounded-md border border-border bg-surface-2 object-cover"
+            alt="This image can't be loaded. Check the address."
+            className="mt-3 aspect-[16/10] w-full max-w-xs rounded-md border border-border bg-surface-2 object-cover text-xs text-muted"
           />
         )}
       </div>

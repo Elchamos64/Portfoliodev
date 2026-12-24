@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { RequestError, errorMessage, request } from '@/lib/request';
+import { EMAIL } from '@/lib/site';
 
 const labelClass = 'block text-sm font-medium text-foreground mb-1.5';
 const inputClass =
@@ -12,42 +14,42 @@ export default function ContactForm() {
     email: '',
     message: '',
   });
-  const [status, setStatus] = useState<'idle' | 'loading'>('idle');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const [offerEmail, setOfferEmail] = useState(false);
+  const [sent, setSent] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStatus('loading');
+    setError('');
+    setSent(false);
+    setSending(true);
 
-    const submit = fetch('/api/contact', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(formData),
-    }).then((response) => {
-      if (!response.ok) {
-        throw new Error('Failed to submit form');
-      }
-    });
+    const submit = request('/api/contact', 'POST', formData);
+    // The toast is a bonus. If its code can't load, the form still says what happened below.
+    const toast = import('sileo')
+      .then(({ sileo }) => {
+        sileo
+          .promise(submit, {
+            loading: { title: 'Sending…' },
+            success: { title: 'Message sent', description: "Thanks — I'll get back to you soon." },
+            error: { title: "Couldn't send message", description: 'Your message is still in the form.' },
+          })
+          .catch(() => {}); // handled below
+        return true;
+      })
+      .catch(() => false);
 
     try {
-      const { sileo } = await import('sileo'); // LazyToaster has usually loaded this already
-      await sileo.promise(submit, {
-        loading: { title: 'Sending…' },
-        success: {
-          title: 'Message sent',
-          description: "Thanks — I'll get back to you soon.",
-        },
-        error: {
-          title: "Couldn't send message",
-          description: 'Please try again, or email me directly.',
-        },
-      });
+      await submit;
       setFormData({ name: '', email: '', message: '' });
-    } catch (error) {
-      console.error('Error submitting form:', error);
+      if (!(await toast)) setSent(true);
+    } catch (err) {
+      setError(errorMessage(err));
+      // A 400 is something to fix in the form; for anything else, offer another way to reach me.
+      setOfferEmail(!(err instanceof RequestError && err.status === 400));
     } finally {
-      setStatus('idle');
+      setSending(false);
     }
   };
 
@@ -61,6 +63,7 @@ export default function ContactForm() {
           <input
             type="text"
             id="name"
+            maxLength={100}
             autoComplete="name"
             value={formData.name}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -75,6 +78,7 @@ export default function ContactForm() {
           <input
             type="email"
             id="email"
+            maxLength={254}
             autoComplete="email"
             value={formData.email}
             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -89,6 +93,7 @@ export default function ContactForm() {
         </label>
         <textarea
           id="message"
+          maxLength={5000}
           value={formData.message}
           onChange={(e) => setFormData({ ...formData, message: e.target.value })}
           required
@@ -97,12 +102,33 @@ export default function ContactForm() {
         />
       </div>
 
+      {error && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {error}
+          {offerEmail && (
+            <>
+              {' '}
+              If it keeps happening, email me at{' '}
+              <a href={`mailto:${EMAIL}`} className="underline underline-offset-4">
+                {EMAIL}
+              </a>
+              .
+            </>
+          )}
+        </p>
+      )}
+      {sent && (
+        <p role="status" className="text-sm text-foreground">
+          Message sent. Thanks — I&apos;ll get back to you soon.
+        </p>
+      )}
+
       <button
         type="submit"
-        disabled={status === 'loading'}
+        disabled={sending}
         className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {status === 'loading' ? 'Sending…' : 'Send message'}
+        {sending ? 'Sending…' : 'Send message'}
       </button>
     </form>
   );

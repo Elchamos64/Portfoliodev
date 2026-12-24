@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { inputClass, labelClass, primaryButton } from '@/components/admin/ui';
+import { errorMessage, request } from '@/lib/request';
 
 export default function AdminLogin() {
   const [password, setPassword] = useState('');
@@ -16,26 +17,15 @@ export default function AdminLogin() {
     setLoading(true);
 
     try {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
-      });
-
-      if (response.ok) {
-        // Return to where the admin was headed — but only within /admin (no open redirects).
-        const next = new URLSearchParams(window.location.search).get('next');
-        router.replace(next?.startsWith('/admin/') ? next : '/admin/dashboard');
-        router.refresh();
-        return;
-      }
-
-      const data = await response.json().catch(() => ({}));
-      setError(response.status === 401 ? 'Wrong password.' : data.error || 'Sign-in failed.');
-    } catch {
-      setError('Something went wrong. Please try again.');
+      await request('/api/auth/login', 'POST', { password });
+      // Return to where the admin was headed — but only within /admin (no open redirects).
+      const next = new URLSearchParams(window.location.search).get('next');
+      router.replace(next?.startsWith('/admin/') ? next : '/admin/dashboard');
+      router.refresh();
+    } catch (err) {
+      setError(errorMessage(err));
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (

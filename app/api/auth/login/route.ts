@@ -1,34 +1,23 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { verifyPassword, createSession } from '@/lib/auth';
+import { NextResponse } from 'next/server';
+import { ApiError, readJson, route } from '@/lib/api';
+import { createSession, verifyPassword } from '@/lib/auth';
 
-export async function POST(request: NextRequest) {
-  try {
-    const { password } = await request.json();
+export const POST = route('sign you in', async (request) => {
+  const { password } = await readJson(request);
+  if (typeof password !== 'string' || !password) throw new ApiError(400, 'Password is required.');
 
-    if (!password) {
-      return NextResponse.json(
-        { error: 'Password is required' },
-        { status: 400 }
-      );
-    }
-
-    if (!verifyPassword(password)) {
-      // Small delay to slow down password guessing.
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      return NextResponse.json(
-        { error: 'Invalid password' },
-        { status: 401 }
-      );
-    }
-
-    await createSession();
-
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error('Login error:', error);
-    return NextResponse.json(
-      { error: 'Login failed' },
-      { status: 500 }
-    );
+  // Without this, a missing setting looks exactly like a wrong password.
+  if (!process.env.ADMIN_PASSWORD) {
+    console.error('ADMIN_PASSWORD is not set, so nobody can sign in.');
+    throw new ApiError(503, "Admin sign-in isn't set up on this server.");
   }
-}
+
+  if (!verifyPassword(password)) {
+    // Small delay to slow down password guessing.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    throw new ApiError(401, 'Wrong password.');
+  }
+
+  await createSession();
+  return NextResponse.json({ success: true });
+});

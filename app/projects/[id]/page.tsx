@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
+import ProjectImage from '@/components/ProjectImage';
 import AdminEditLink from '@/components/admin/AdminEditLink';
 import { bentoGrid, tile, tileLabel } from '@/lib/bento';
 import { getProject, getProjects } from '@/lib/projects';
@@ -65,15 +65,14 @@ export default async function ProjectDetail({ params }: { params: Promise<{ id: 
         </header>
 
         {project.imageUrl && (
-          <div className="overflow-hidden rounded-2xl border border-border bg-surface-2 sm:col-span-4">
-            <Image
-              src={project.imageUrl}
-              alt={project.title}
-              width={1200}
-              height={750}
-              className="h-auto w-full object-cover"
-            />
-          </div>
+          <ProjectImage
+            src={project.imageUrl}
+            alt={project.title}
+            width={1200}
+            height={750}
+            frameClassName="overflow-hidden rounded-2xl border border-border bg-surface-2 sm:col-span-4"
+            className="h-auto w-full object-cover"
+          />
         )}
 
         {hasOverview && (

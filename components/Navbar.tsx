@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { FiMenu, FiMoon, FiSun, FiX } from 'react-icons/fi';
 import { useIsAdmin } from '@/components/admin/useIsAdmin';
+import { setTheme } from '@/lib/theme';
 
 const NAV_LINKS = [
   { href: '/about', label: 'About' },
@@ -39,11 +40,10 @@ export default function Navbar() {
   const toggleDarkMode = () => {
     const next = !darkMode;
     setDarkMode(next);
-    document.documentElement.classList.toggle('dark', next);
-    localStorage.setItem('theme', next ? 'dark' : 'light');
+    setTheme(next);
   };
 
-  const isActive = (href: string) => pathname.startsWith(href);
+  const isActive = (href: string) => pathname?.startsWith(href);
 
   return (
     <nav className="sticky top-0 z-50 border-b border-border bg-background">

@@ -35,6 +35,18 @@ export function AdminHeader({
   );
 }
 
+/** Says what failed to load, with a way to try again. */
+export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-5 text-sm">
+      <p className="text-red-600 dark:text-red-400">{message}</p>
+      <button type="button" onClick={onRetry} className={secondaryButton}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
 /** On/off switch. Snaps instantly (no animation). */
 export function Switch({
   checked,

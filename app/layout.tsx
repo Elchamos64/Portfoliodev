@@ -5,6 +5,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import CommandPalette from "@/components/CommandPalette";
 import LazyToaster from "@/components/LazyToaster";
+import { themeScript } from "@/lib/theme";
 
 const sans = Geist({
   subsets: ["latin"],
@@ -16,24 +17,6 @@ export const metadata: Metadata = {
   title: "Oscar Ramos",
   description: "Software engineer building full-stack web applications.",
 };
-
-// Apply the saved/preferred theme before first paint to avoid a flash.
-// An optional ?theme=dark|light query param wins (and is persisted).
-const themeScript = `
-(function () {
-  try {
-    var q = new URLSearchParams(window.location.search).get('theme');
-    if (q === 'dark' || q === 'light') {
-      localStorage.setItem('theme', q);
-    }
-    var t = localStorage.getItem('theme');
-    var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    if (t === 'dark' || (!t && prefersDark)) {
-      document.documentElement.classList.add('dark');
-    }
-  } catch (e) {}
-})();
-`;
 
 export default function RootLayout({
   children,

@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { sileo } from 'sileo';
 import { FiArrowDown, FiArrowUp } from 'react-icons/fi';
 import TechIcons from '@/components/TechIcons';
-import { AdminHeader, Switch, primaryButton, secondaryButton } from '@/components/admin/ui';
+import { AdminHeader, LoadError, Switch, primaryButton, secondaryButton } from '@/components/admin/ui';
+import { RequestError, errorMessage, request } from '@/lib/request';
 import type { Contact, Project } from '@/types';
 
 type Tab = 'projects' | 'messages';
@@ -21,7 +22,7 @@ function formatDate(value: string | Date) {
   });
 }
 
-function Stat({ label, value, onClick }: { label: string; value: number; onClick?: () => void }) {
+function Stat({ label, value, onClick }: { label: string; value: number | string; onClick?: () => void }) {
   const body = (
     <>
       <span className="text-xs font-medium uppercase tracking-wider text-muted">{label}</span>
@@ -48,38 +49,53 @@ export default function AdminDashboard() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [reordering, setReordering] = useState(false);
 
-  // A 401 means the session expired — send the admin back to sign in.
-  const checkAuth = useCallback(
-    (res: Response) => {
-      if (res.status === 401) {
+  const [loadErrors, setLoadErrors] = useState<Partial<Record<Tab, string>>>({});
+  const [githubError, setGithubError] = useState('');
+
+  // Reports a failed action. A 401 means the session expired, so send the admin back to sign in.
+  const fail = useCallback(
+    (title: string, error: unknown) => {
+      if (error instanceof RequestError && error.status === 401) {
         router.replace('/admin/login?next=/admin/dashboard');
-        throw new Error('Session expired');
+        sileo.error({ title: 'Signed out', description: error.message });
+      } else {
+        sileo.error({ title, description: errorMessage(error) });
       }
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      return res;
     },
     [router]
   );
 
+  // Projects and messages load separately, so one failing doesn't hide the other.
+  const load = useCallback(async () => {
+    const [projectsResult, messagesResult] = await Promise.allSettled([
+      request<Project[]>('/api/projects'),
+      request<Contact[]>('/api/contact'),
+    ]);
+    const errors: Partial<Record<Tab, string>> = {};
+    if (projectsResult.status === 'fulfilled') setProjects(projectsResult.value);
+    else errors.projects = errorMessage(projectsResult.reason);
+    if (messagesResult.status === 'fulfilled') setMessages(messagesResult.value);
+    else if (messagesResult.reason.status === 401) fail('', messagesResult.reason);
+    else errors.messages = errorMessage(messagesResult.reason);
+    setLoadErrors(errors);
+    setLoading(false);
+  }, [fail]);
+
   useEffect(() => {
-    Promise.all([fetch('/api/projects'), fetch('/api/contact')])
-      .then(async ([projectsRes, messagesRes]) => {
-        setProjects(await checkAuth(projectsRes).json());
-        setMessages(await checkAuth(messagesRes).json());
-      })
-      .catch((error) => {
-        console.error('Error loading dashboard:', error);
-        sileo.error({ title: "Couldn't load dashboard" });
-      })
-      .finally(() => setLoading(false));
-  }, [checkAuth]);
+    load();
+    // Visitors just don't see the heatmap when the GitHub token stops working, so say it here.
+    request('/api/github').catch((error) => {
+      if (error.status >= 500) setGithubError(errorMessage(error));
+    });
+  }, [load]);
+
+  const retry = () => {
+    setLoading(true);
+    load();
+  };
 
   const updateProject = (id: string, changes: Partial<Project>) =>
-    fetch(`/api/projects/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(changes),
-    }).then(checkAuth);
+    request(`/api/projects/${id}`, 'PUT', changes);
 
   const toggleFeatured = async (project: Project) => {
     const featured = !project.featured;
@@ -93,9 +109,9 @@ export default function AdminDashboard() {
         title: featured ? 'Added to home page' : 'Removed from home page',
         description: project.title,
       });
-    } catch {
+    } catch (error) {
       apply(!featured);
-      sileo.error({ title: "Couldn't update project" });
+      fail("Couldn't update project", error);
     }
   };
 
@@ -111,26 +127,27 @@ export default function AdminDashboard() {
 
     setProjects(renumbered);
     setReordering(true);
-    try {
-      await Promise.all(changed.map((p) => updateProject(p._id, { order: p.order })));
-      router.refresh();
-    } catch {
+    // Wait for every save to finish: some may succeed even if one fails.
+    const results = await Promise.allSettled(changed.map((p) => updateProject(p._id, { order: p.order })));
+    const failure = results.find((r) => r.status === 'rejected');
+    if (failure) {
       setProjects(previous);
-      sileo.error({ title: "Couldn't save the new order" });
-    } finally {
-      setReordering(false);
+      fail("Couldn't save the new order", failure.reason);
+      await load(); // show the order that was really saved
     }
+    router.refresh();
+    setReordering(false);
   };
 
   const deleteProject = async (project: Project) => {
     if (!confirm(`Delete "${project.title}"? This can't be undone.`)) return;
     try {
-      await fetch(`/api/projects/${project._id}`, { method: 'DELETE' }).then(checkAuth);
+      await request(`/api/projects/${project._id}`, 'DELETE');
       setProjects((ps) => ps.filter((p) => p._id !== project._id));
       router.refresh();
       sileo.success({ title: 'Project deleted', description: project.title });
-    } catch {
-      sileo.error({ title: "Couldn't delete project" });
+    } catch (error) {
+      fail("Couldn't delete project", error);
     }
   };
 
@@ -139,36 +156,39 @@ export default function AdminDashboard() {
       setMessages((ms) => ms.map((m) => (m._id === message._id ? { ...m, read: value } : m)));
     apply(read);
     try {
-      await fetch(`/api/contact/${message._id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ read }),
-      }).then(checkAuth);
-    } catch {
+      await request(`/api/contact/${message._id}`, 'PATCH', { read });
+    } catch (error) {
       apply(!read);
-      sileo.error({ title: "Couldn't update message" });
+      fail("Couldn't update message", error);
     }
   };
 
   const deleteMessage = async (message: Contact) => {
     if (!confirm(`Delete the message from ${message.name}? This can't be undone.`)) return;
     try {
-      await fetch(`/api/contact/${message._id}`, { method: 'DELETE' }).then(checkAuth);
+      await request(`/api/contact/${message._id}`, 'DELETE');
       setMessages((ms) => ms.filter((m) => m._id !== message._id));
       sileo.success({ title: 'Message deleted' });
-    } catch {
-      sileo.error({ title: "Couldn't delete message" });
+    } catch (error) {
+      fail("Couldn't delete message", error);
     }
   };
 
   const logout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
-    router.replace('/admin/login');
-    router.refresh();
+    try {
+      await request('/api/auth/logout', 'POST');
+      router.replace('/admin/login');
+      router.refresh();
+    } catch (error) {
+      // Don't pretend: the session is still active.
+      sileo.error({ title: "You're still signed in", description: errorMessage(error) });
+    }
   };
 
   const featuredCount = projects.filter((p) => p.featured).length;
   const unreadCount = messages.filter((m) => !m.read).length;
+  // A dash rather than a misleading 0 while loading or after a failure.
+  const count = (from: Tab, value: number) => (loading || loadErrors[from] ? '–' : value);
   const visibleMessages = unreadOnly ? messages.filter((m) => !m.read) : messages;
 
   const tabClass = (t: Tab) =>
@@ -198,12 +218,18 @@ export default function AdminDashboard() {
         }
       />
 
+      {githubError && (
+        <p role="alert" className="mb-3 rounded-2xl border border-border bg-surface p-4 text-sm text-foreground sm:px-5">
+          The heatmap may be missing from your home page. {githubError}
+        </p>
+      )}
+
       <div className="grid grid-cols-3 gap-3">
-        <Stat label="Projects" value={projects.length} />
-        <Stat label="On home page" value={featuredCount} />
+        <Stat label="Projects" value={count('projects', projects.length)} />
+        <Stat label="On home page" value={count('projects', featuredCount)} />
         <Stat
           label="Unread"
-          value={unreadCount}
+          value={count('messages', unreadCount)}
           onClick={() => {
             setTab('messages');
             setUnreadOnly(true);
@@ -213,7 +239,7 @@ export default function AdminDashboard() {
 
       <div role="tablist" className="mt-10 flex gap-6 border-b border-border text-sm">
         <button role="tab" aria-selected={tab === 'projects'} onClick={() => setTab('projects')} className={tabClass('projects')}>
-          Projects <span className="text-muted">{projects.length}</span>
+          Projects <span className="text-muted">{count('projects', projects.length)}</span>
         </button>
         <button role="tab" aria-selected={tab === 'messages'} onClick={() => setTab('messages')} className={tabClass('messages')}>
           Messages
@@ -227,6 +253,10 @@ export default function AdminDashboard() {
 
       {loading ? (
         <p className="py-8 text-sm text-muted">Loading…</p>
+      ) : loadErrors[tab] ? (
+        <div className="pt-6">
+          <LoadError message={loadErrors[tab]} onRetry={retry} />
+        </div>
       ) : tab === 'projects' ? (
         <section className="pt-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

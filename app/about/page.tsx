@@ -9,7 +9,7 @@ import travel from '@/public/images/hobbies/travel.jpeg';
 const EXPERIENCE = [
   {
     role: 'Full-Stack Web Developer',
-    company: 'DataThink.io',
+    company: 'DataThink',
     period: 'Sep 2025 — Present',
     current: true,
     points: [
@@ -60,12 +60,12 @@ export default function About() {
             I&apos;m a software engineer who enjoys building full-stack web applications. I&apos;m
             currently a software engineer at{' '}
             <a
-              href="https://datathink.io"
+              href="https://datathink.dev"
               target="_blank"
               rel="noopener noreferrer"
               className="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
             >
-              DataThink.io
+              DataThink
             </a>
             .
           </p>

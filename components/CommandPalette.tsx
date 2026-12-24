@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FiSearch } from 'react-icons/fi';
 import { EMAIL, GITHUB_URL, LINKEDIN_URL, RESUME_URL } from '@/lib/site';
+import { setTheme } from '@/lib/theme';
 
 interface Command {
   id: string;
@@ -43,11 +44,7 @@ export default function CommandPalette() {
         label: 'Toggle theme',
         hint: 'Light / dark',
         keywords: 'theme dark light mode toggle',
-        run: () => {
-          const next = !document.documentElement.classList.contains('dark');
-          document.documentElement.classList.toggle('dark', next);
-          localStorage.setItem('theme', next ? 'dark' : 'light');
-        },
+        run: () => setTheme(!document.documentElement.classList.contains('dark')),
       },
       {
         id: 'resume',

@@ -1,112 +1,41 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
+import { ApiError, checkId, readJson, requireAdmin, route } from '@/lib/api';
 import dbConnect from '@/lib/mongodb';
 import Project from '@/lib/models/Project';
-import { verifyAdmin } from '@/lib/auth';
-import { revalidateProjectPages } from '@/lib/projects';
+import { getProject, revalidateProjectPages } from '@/lib/projects';
+import { parseProject } from '@/lib/validate';
 
-// GET single project by ID
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    await dbConnect();
-    const { id } = await params;
+type Context = { params: Promise<{ id: string }> };
 
-    const project = await Project.findById(id);
+const notFound = () => new ApiError(404, 'Project not found.');
 
-    if (!project) {
-      return NextResponse.json(
-        { error: 'Project not found' },
-        { status: 404 }
-      );
-    }
+export const GET = route('load the project', async (_request, { params }: Context) => {
+  const project = await getProject((await params).id);
+  if (!project) throw notFound();
+  return NextResponse.json(project);
+});
 
-    return NextResponse.json(project);
-  } catch (error) {
-    console.error('Error fetching project:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch project' },
-      { status: 500 }
-    );
-  }
-}
+// PUT changes only the fields that are sent (admin only)
+export const PUT = route('save the project', async (request, { params }: Context) => {
+  await requireAdmin(request);
+  const { id } = await params;
+  checkId(id, 'Project');
+  const data = parseProject(await readJson(request));
 
-// PUT update project by ID
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  // Check authentication
-  if (!(await verifyAdmin(request))) {
-    return NextResponse.json(
-      { error: 'Unauthorized' },
-      { status: 401 }
-    );
-  }
+  await dbConnect();
+  const project = await Project.findByIdAndUpdate(id, data, { new: true, runValidators: true });
+  if (!project) throw notFound();
+  revalidateProjectPages();
+  return NextResponse.json(project);
+});
 
-  try {
-    await dbConnect();
-    const { id } = await params;
+export const DELETE = route('delete the project', async (request, { params }: Context) => {
+  await requireAdmin(request);
+  const { id } = await params;
+  checkId(id, 'Project');
 
-    const body = await request.json();
-    const project = await Project.findByIdAndUpdate(
-      id,
-      body,
-      { new: true, runValidators: true }
-    );
-
-    if (!project) {
-      return NextResponse.json(
-        { error: 'Project not found' },
-        { status: 404 }
-      );
-    }
-
-    revalidateProjectPages();
-    return NextResponse.json(project);
-  } catch (error) {
-    console.error('Error updating project:', error);
-    return NextResponse.json(
-      { error: 'Failed to update project' },
-      { status: 500 }
-    );
-  }
-}
-
-// DELETE project by ID
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  // Check authentication
-  if (!(await verifyAdmin(request))) {
-    return NextResponse.json(
-      { error: 'Unauthorized' },
-      { status: 401 }
-    );
-  }
-
-  try {
-    await dbConnect();
-    const { id } = await params;
-
-    const project = await Project.findByIdAndDelete(id);
-
-    if (!project) {
-      return NextResponse.json(
-        { error: 'Project not found' },
-        { status: 404 }
-      );
-    }
-
-    revalidateProjectPages();
-    return NextResponse.json({ message: 'Project deleted successfully' });
-  } catch (error) {
-    console.error('Error deleting project:', error);
-    return NextResponse.json(
-      { error: 'Failed to delete project' },
-      { status: 500 }
-    );
-  }
-}
+  await dbConnect();
+  if (!(await Project.findByIdAndDelete(id))) throw notFound();
+  revalidateProjectPages();
+  return NextResponse.json({ message: 'Project deleted successfully' });
+});

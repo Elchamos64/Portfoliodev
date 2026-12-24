@@ -1,31 +1,29 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import ProjectForm from '@/components/ProjectForm';
-import { AdminHeader, secondaryButton } from '@/components/admin/ui';
+import { AdminHeader, LoadError, secondaryButton } from '@/components/admin/ui';
+import { errorMessage, request } from '@/lib/request';
 import type { Project } from '@/types';
 
 export default function EditProject() {
-  const { id } = useParams<{ id: string }>();
+  const id = useParams<{ id: string }>()?.id;
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!id) return;
-    fetch(`/api/projects/${id}`)
-      .then(async (response) => {
-        if (response.ok) setProject(await response.json());
-        else setError(response.status === 404 ? 'Project not found.' : 'Failed to load project.');
-      })
-      .catch((err) => {
-        console.error('Error fetching project:', err);
-        setError('Failed to load project.');
-      })
+  const load = useCallback(() => {
+    setLoading(true);
+    setError('');
+    request<Project>(`/api/projects/${id}`)
+      .then(setProject)
+      .catch((err) => setError(errorMessage(err)))
       .finally(() => setLoading(false));
   }, [id]);
+
+  useEffect(load, [load]);
 
   return (
     <div className="mx-auto max-w-3xl px-5 sm:px-6">
@@ -44,7 +42,7 @@ export default function EditProject() {
       {loading ? (
         <p className="text-sm text-muted">Loading…</p>
       ) : error || !project ? (
-        <p className="text-sm text-red-600 dark:text-red-400">{error || 'Project not found.'}</p>
+        <LoadError message={error || 'Project not found.'} onRetry={load} />
       ) : (
         <ProjectForm project={project} isEditing />
       )}
