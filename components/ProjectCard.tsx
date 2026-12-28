@@ -1,7 +1,7 @@
-import Link from 'next/link';
 import { Project } from '@/types';
 import ProjectImage from '@/components/ProjectImage';
 import TechIcons from '@/components/TechIcons';
+import ProjectLink from '@/components/motion/ProjectLink';
 import { tile } from '@/lib/bento';
 
 interface ProjectCardProps {
@@ -10,7 +10,11 @@ interface ProjectCardProps {
 
 export default function ProjectCard({ project }: ProjectCardProps) {
   return (
-    <article className={`${tile} group relative flex flex-col hover:border-foreground`}>
+    <article
+      data-project={project._id}
+      data-morph="tile"
+      className={`${tile} group relative flex flex-col hover:border-foreground`}
+    >
       {project.imageUrl && (
         <ProjectImage
           src={project.imageUrl}
@@ -22,16 +26,20 @@ export default function ProjectCard({ project }: ProjectCardProps) {
         />
       )}
       <div className="flex items-start justify-between gap-4">
-        <h2 className="text-lg font-medium text-foreground">
+        <h2 data-morph="title" className="text-lg font-medium text-foreground">
           {/* Stretched link: makes the whole card clickable without nesting anchors */}
-          <Link
+          <ProjectLink
+            projectId={project._id}
             href={`/projects/${project._id}`}
             className="after:absolute after:inset-0 after:rounded-2xl after:content-['']"
           >
             {project.title}
-          </Link>
+          </ProjectLink>
         </h2>
-        <span className="text-muted group-hover:text-foreground" aria-hidden="true">
+        <span
+          className="nudge-up-right text-muted group-hover:text-foreground"
+          aria-hidden="true"
+        >
           ↗
         </span>
       </div>

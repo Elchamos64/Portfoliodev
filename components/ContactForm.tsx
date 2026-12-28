@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import DrawnCheck from '@/components/motion/DrawnCheck';
 import { RequestError, errorMessage, request } from '@/lib/request';
 import { EMAIL } from '@/lib/site';
 
 const labelClass = 'block text-sm font-medium text-foreground mb-1.5';
 const inputClass =
-  'w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted focus:border-foreground focus:outline-none';
+  'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted focus:border-foreground focus:outline-none';
 
 export default function ContactForm() {
   const [formData, setFormData] = useState({
@@ -18,11 +19,19 @@ export default function ContactForm() {
   const [error, setError] = useState('');
   const [offerEmail, setOfferEmail] = useState(false);
   const [sent, setSent] = useState(false);
+  const [justSent, setJustSent] = useState(false); // shows the check on the button for a moment
+
+  useEffect(() => {
+    if (!justSent) return;
+    const timeout = setTimeout(() => setJustSent(false), 2500);
+    return () => clearTimeout(timeout);
+  }, [justSent]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSent(false);
+    setJustSent(false);
     setSending(true);
 
     const submit = request('/api/contact', 'POST', formData);
@@ -43,6 +52,7 @@ export default function ContactForm() {
     try {
       await submit;
       setFormData({ name: '', email: '', message: '' });
+      setJustSent(true);
       if (!(await toast)) setSent(true);
     } catch (err) {
       setError(errorMessage(err));
@@ -103,7 +113,7 @@ export default function ContactForm() {
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="shake text-sm text-red-600 dark:text-red-400">
           {error}
           {offerEmail && (
             <>
@@ -126,9 +136,10 @@ export default function ContactForm() {
       <button
         type="submit"
         disabled={sending}
-        className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        className="press inline-flex items-center gap-2 rounded-lg bg-foreground px-4 py-2 text-sm font-medium text-background hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {sending ? 'Sending…' : 'Send message'}
+        {justSent && <DrawnCheck />}
+        {sending ? 'Sending…' : justSent ? 'Sent' : 'Send message'}
       </button>
     </form>
   );

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
+import "./animations.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import CommandPalette from "@/components/CommandPalette";
 import LazyToaster from "@/components/LazyToaster";
+import BorderGlow from "@/components/motion/BorderGlow";
 import { themeScript } from "@/lib/theme";
 
 const sans = Geist({
@@ -38,6 +40,7 @@ export default function RootLayout({
         <Footer />
         <CommandPalette />
         <LazyToaster />
+        <BorderGlow />
       </body>
     </html>
   );

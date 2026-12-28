@@ -206,7 +206,7 @@ export default function ProjectForm({ project, isEditing = false }: ProjectFormP
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-4 rounded-2xl border border-border p-4">
+      <div className="flex items-center justify-between gap-4 rounded-2xl border border-border p-4 glow [--fill:var(--background)]">
         <div>
           <p className="text-sm font-medium text-foreground">Show on home page</p>
           <p className="text-xs text-muted">Featured projects appear as tiles on the home page.</p>

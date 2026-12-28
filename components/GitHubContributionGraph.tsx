@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import type { ContributionCalendar } from '@/lib/github';
 
@@ -35,7 +35,8 @@ function getMonthLabels(
       }
     }
   });
-  return labels;
+  // The first month can be a sliver of a column or two; drop its label rather than overlap the next.
+  return labels.filter((label, i) => !labels[i + 1] || labels[i + 1].index - label.index > 2);
 }
 
 export default function GitHubContributionGraph({ calendar }: { calendar: ContributionCalendar }) {
@@ -58,6 +59,28 @@ export default function GitHubContributionGraph({ calendar }: { calendar: Contri
       el.style.left = `${tooltip.x - (rect.right - (window.innerWidth - padding))}px`;
     }
   }, [tooltip]);
+
+  // The fill-in animation starts with the page. If the graph is still below the fold by then,
+  // hold it and play it when it scrolls into view.
+  const gridRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid || grid.getBoundingClientRect().top < window.innerHeight) return;
+    grid.classList.add('heat-wait');
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        grid.classList.remove('heat-wait');
+        observer.disconnect();
+      },
+      { threshold: 0.3 }
+    );
+    observer.observe(grid);
+    return () => {
+      observer.disconnect();
+      grid.classList.remove('heat-wait');
+    };
+  }, []);
 
   const monthLabels = getMonthLabels(calendar.weeks);
   const DAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
@@ -110,9 +133,13 @@ export default function GitHubContributionGraph({ calendar }: { calendar: Contri
               ))}
             </div>
 
-            <div className="flex flex-1 gap-[3px]">
+            <div ref={gridRef} className="flex flex-1 gap-[3px]">
             {calendar.weeks.map((week, wi) => (
-              <div key={wi} className="flex flex-col flex-1 gap-[3px]">
+              <div
+                key={wi}
+                className="flex flex-col flex-1 gap-[3px]"
+                style={{ '--week': wi } as CSSProperties}
+              >
                 {Array.from({ length: 7 }).map((_, di) => {
                   const day = week.contributionDays[di];
                   if (!day) {
@@ -121,7 +148,7 @@ export default function GitHubContributionGraph({ calendar }: { calendar: Contri
                   return (
                     <div
                       key={di}
-                      className={`w-full aspect-square rounded-[2px] cursor-default hover:opacity-75 ${getColorClass(day.contributionCount)}`}
+                      className={`heat-cell w-full aspect-square rounded-[2px] cursor-default hover:opacity-75 ${getColorClass(day.contributionCount)}`}
                       onMouseEnter={(e) => {
                         const rect = e.currentTarget.getBoundingClientRect();
                         setTooltip({

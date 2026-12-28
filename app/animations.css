@@ -1,0 +1,339 @@
+/*
+  Every animation on the site, one numbered block each. To drop one, delete its block: the class
+  names left in the markup do nothing on their own.
+
+  It's all inside "no-preference", so visitors who ask their system for reduced motion get none of it.
+*/
+
+/* Registered so the border glow (6) can fade in and out. */
+@property --glow {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-spring: cubic-bezier(0.34, 1.8, 0.5, 1);
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+
+  /* 1. Home: tiles rise in one after another. The intro stays put, so there's always something
+        to read right away. */
+  .cascade > :not(:first-child) {
+    animation: rise 0.45s var(--ease-out) backwards;
+    animation-delay: 0.24s;
+  }
+  .cascade > :nth-child(2) {
+    animation-delay: 0.04s;
+  }
+  .cascade > :nth-child(3) {
+    animation-delay: 0.08s;
+  }
+  .cascade > :nth-child(4) {
+    animation-delay: 0.12s;
+  }
+  .cascade > :nth-child(5) {
+    animation-delay: 0.16s;
+  }
+  .cascade > :nth-child(6) {
+    animation-delay: 0.2s;
+  }
+
+  /* 2. Home: the GitHub graph fills in from left to right. --week is set on each column. */
+  @keyframes heat {
+    from {
+      background-color: var(--surface-2);
+    }
+  }
+  .heat-cell {
+    animation: heat 0.3s ease-out backwards;
+    animation-delay: calc(0.1s + var(--week) * 8ms);
+  }
+  /* Below the fold: hold it empty until it scrolls into view (see GitHubContributionGraph). */
+  .heat-wait .heat-cell {
+    animation: none;
+    background: var(--surface-2);
+  }
+
+  /* 3. Home and Contact: clock digits roll up when they change. */
+  @keyframes roll {
+    from {
+      opacity: 0;
+      transform: translateY(80%);
+    }
+  }
+  .roll {
+    animation: roll 0.4s var(--ease-out) backwards;
+    animation-delay: calc(var(--digit) * 30ms);
+  }
+
+  /* 4. Ambient loops: the green "current" dot pulses, the weather icon moves a little. */
+  @keyframes pulse-ring {
+    from {
+      opacity: 0.6;
+      transform: scale(1);
+    }
+    70%,
+    to {
+      opacity: 0;
+      transform: scale(2.6);
+    }
+  }
+  .pulse-dot {
+    position: relative;
+  }
+  .pulse-dot::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: inherit;
+    animation: pulse-ring 2.4s ease-out infinite;
+  }
+  @keyframes turn {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  .weather-turn {
+    animation: turn 16s linear infinite;
+  }
+  @keyframes drift {
+    from {
+      transform: translateX(-1.5px);
+    }
+    to {
+      transform: translateX(1.5px);
+    }
+  }
+  .weather-drift {
+    animation: drift 2.4s ease-in-out infinite alternate;
+  }
+
+  /* 7. Arrows lean the way they point when you hover their link or card. */
+  .nudge-up-right,
+  .nudge-down,
+  .nudge-right {
+    display: inline-block;
+    transition: transform 0.25s var(--ease-out);
+  }
+  .group:hover .nudge-up-right {
+    transform: translate(3px, -3px);
+  }
+  .group:hover .nudge-down {
+    transform: translateY(3px);
+  }
+  .group:hover .nudge-right {
+    transform: translateX(4px);
+  }
+
+  /* 11. About: tiles fade up as you scroll to them, tied to the scroll position. Browsers without
+         scroll-driven animations just show the tiles. */
+  @supports (animation-timeline: view()) {
+    @media screen {
+      .scroll-reveal > * {
+        animation: rise linear both;
+        animation-timeline: view();
+        animation-range: entry 0px entry 140px;
+      }
+    }
+  }
+
+  /* 13. Contact: the heading and intro come in word by word. --word is set on each word. */
+  @keyframes word-in {
+    from {
+      opacity: 0;
+      filter: blur(6px);
+      transform: translateY(0.4em);
+    }
+  }
+  .word {
+    display: inline-block;
+    animation: word-in 0.45s var(--ease-out) backwards;
+    animation-delay: calc(var(--word) * 25ms);
+  }
+
+  /* 14. Contact: buttons give when pressed, a check draws itself once a message is sent or the
+         address is copied, and an error shakes. */
+  .press {
+    transition: transform 0.15s ease-out;
+  }
+  .press:active {
+    transform: scale(0.96);
+  }
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  .draw {
+    stroke-dasharray: 1;
+    animation: draw 0.4s 0.1s ease-out backwards;
+  }
+  @keyframes shake {
+    20%,
+    60% {
+      transform: translateX(-5px);
+    }
+    40%,
+    80% {
+      transform: translateX(5px);
+    }
+  }
+  .shake {
+    animation: shake 0.35s ease-in-out;
+  }
+
+  /* 15. Navbar: the selector slides to the page you're on (placed by Navbar). */
+  .nav-selector {
+    transition:
+      transform 0.35s var(--ease-out),
+      width 0.35s var(--ease-out),
+      opacity 0.2s;
+  }
+
+  /* 17. ⌘K palette and mobile menu pop open. */
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.97);
+    }
+  }
+  .fade-in {
+    animation: fade 0.15s ease-out;
+  }
+  .pop-in {
+    animation: pop 0.2s var(--ease-out);
+  }
+
+  /* Hover effects that only make sense with a mouse. */
+  @media (hover: hover) {
+    /* 5. Home: stack icons hop on hover. */
+    .hop svg {
+      transition: transform 0.35s var(--ease-spring);
+    }
+    .hop:hover svg {
+      transform: translateY(-3px) scale(1.2);
+    }
+
+    /* 6. Everywhere: tile borders light up near the cursor. --mx/--my are set by BorderGlow.
+          Tiles that aren't surface-colored set --fill to their own background. */
+    :root {
+      --glow: var(--border);
+      transition: --glow 0.3s;
+    }
+    :root:hover {
+      --glow: var(--muted);
+    }
+    .glow {
+      border-color: transparent;
+      background:
+        linear-gradient(var(--fill, var(--surface)), var(--fill, var(--surface))) padding-box,
+        radial-gradient(
+            260px circle at var(--mx, -999px) var(--my, -999px),
+            var(--glow),
+            var(--border)
+          )
+          border-box;
+    }
+  }
+}
+
+/*
+  The three below use the browser's View Transitions, started from lib/motion.ts, which sets
+  data-motion on <html> while one runs (and never starts one under reduced motion).
+*/
+
+
+/* 9. Projects: cards glide to their new places when you filter. --card is set on each card. */
+html[data-motion='filter'] .filter-card {
+  view-transition-name: var(--card);
+}
+html[data-motion='filter'] footer {
+  view-transition-name: site-footer;
+}
+/* Only the cards are animated. The rest of the page stays live, so quick clicks still count. */
+html[data-motion='filter'] {
+  view-transition-name: none;
+}
+html[data-motion='filter']::view-transition {
+  pointer-events: none;
+}
+html[data-motion='filter']::view-transition-group(*) {
+  animation-duration: 0.35s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-motion='filter']::view-transition-old(*),
+html[data-motion='filter']::view-transition-new(*) {
+  animation-duration: 0.2s;
+}
+
+/* 10. A project card grows into the project's page, and shrinks back from "← Projects". */
+html[data-motion='project'] [data-morphing][data-morph='tile'],
+html[data-motion='project'] [data-morphing] [data-morph='tile'] {
+  view-transition-name: project-tile;
+}
+html[data-motion='project'] [data-morphing] [data-morph='title'] {
+  view-transition-name: project-title;
+  width: fit-content;
+}
+html[data-motion='project']::view-transition {
+  background: var(--background);
+}
+/* The navbar stays solid on top. The :not(#_) only outranks the timing rules below. */
+html[data-motion='project'] nav {
+  view-transition-name: site-nav;
+}
+html[data-motion='project']:not(#_)::view-transition-old(site-nav) {
+  display: none;
+}
+html[data-motion='project']:not(#_)::view-transition-new(site-nav) {
+  animation: none;
+}
+html[data-motion='project']::view-transition-group(*) {
+  animation-duration: 0.35s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* The old content clears out before the new content is readable, so they don't overlap. */
+html[data-motion='project']::view-transition-old(*) {
+  animation-duration: 0.12s;
+}
+html[data-motion='project']::view-transition-new(*) {
+  animation-duration: 0.2s;
+  animation-delay: 0.06s;
+}
+/* The moving box looks like a tile all the way, and its text keeps its real size inside. */
+html[data-motion='project']::view-transition-group(project-tile) {
+  overflow: clip;
+  border-radius: 1rem;
+  background: var(--surface);
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+html[data-motion='project']::view-transition-old(project-tile),
+html[data-motion='project']::view-transition-new(project-tile) {
+  height: 100%;
+  overflow: clip;
+  object-fit: none;
+  object-position: left top;
+}
+
+/* 16. The new theme spreads out from the toggle in a circle (drawn by setTheme in lib/theme.ts). */
+html[data-motion='theme']::view-transition-old(root),
+html[data-motion='theme']::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}

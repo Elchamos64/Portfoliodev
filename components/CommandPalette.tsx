@@ -164,14 +164,14 @@ export default function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center bg-black/40 px-4 pt-[15vh]"
+      className="fade-in fixed inset-0 z-[100] flex items-start justify-center bg-black/40 px-4 pt-[15vh]"
       onClick={() => setOpen(false)}
       role="dialog"
       aria-modal="true"
       aria-label="Command palette"
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-background shadow-xl"
+        className="pop-in w-full max-w-md overflow-hidden rounded-lg border border-border bg-background shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 border-b border-border px-4 py-3">

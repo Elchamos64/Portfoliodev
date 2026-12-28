@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import GitHubContributionGraph from '@/components/GitHubContributionGraph';
 import LocationTile from '@/components/LocationTile';
+import ProjectLink from '@/components/motion/ProjectLink';
 import TechIcons, { TechIcon } from '@/components/TechIcons';
 import { bentoGrid, tile, tileLabel as label } from '@/lib/bento';
 import { getContributionCalendar } from '@/lib/github';
@@ -32,7 +33,7 @@ export default async function Home() {
 
   return (
     <div className="mx-auto max-w-3xl px-5 pt-12 sm:px-6 sm:pt-16">
-      <div className={bentoGrid}>
+      <div className={`${bentoGrid} cascade`}>
         {/* Intro */}
         <section className={`${tile} sm:col-span-3`}>
           <Image
@@ -74,7 +75,8 @@ export default async function Home() {
           >
             <span className={label}>Resume</span>
             <span className="text-sm text-foreground">
-              PDF <span className="text-muted group-hover:text-foreground">↓</span>
+              PDF{' '}
+              <span className="nudge-down text-muted group-hover:text-foreground">↓</span>
             </span>
           </a>
         </div>
@@ -82,13 +84,13 @@ export default async function Home() {
         {/* Currently */}
         <section className={`${tile} sm:col-span-2`}>
           <p className={`${label} flex items-center gap-2`}>
-            <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+            <span className="pulse-dot h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
             Currently
           </p>
           <p className="mt-4 font-medium text-foreground">Full-Stack Web Developer</p>
           <p className="text-sm text-muted">DataThink · since Sep 2025</p>
-          <Link href="/about" className="mt-4 inline-block text-sm text-muted hover:text-foreground">
-            More about me →
+          <Link href="/about" className="group mt-4 inline-block text-sm text-muted hover:text-foreground">
+            More about me <span className="nudge-right">→</span>
           </Link>
         </section>
 
@@ -97,7 +99,7 @@ export default async function Home() {
           <p className={label}>Stack</p>
           <ul className="mt-5 grid grid-cols-4 gap-4">
             {STACK.map((name) => (
-              <li key={name} className="flex justify-center text-foreground">
+              <li key={name} className="hop flex justify-center text-foreground">
                 <TechIcon name={name} className="h-6 w-6" />
               </li>
             ))}
@@ -115,9 +117,12 @@ export default async function Home() {
 
         {/* Featured projects — an odd one out spans the full row */}
         {projects.map((p, i) => (
-          <Link
+          <ProjectLink
             key={p._id}
+            projectId={p._id}
             href={`/projects/${p._id}`}
+            data-project={p._id}
+            data-morph="tile"
             className={`${tile} group flex flex-col hover:border-foreground ${
               projects.length % 2 === 1 && i === projects.length - 1
                 ? 'sm:col-span-4'
@@ -126,12 +131,14 @@ export default async function Home() {
           >
             <div className="flex items-start justify-between gap-4">
               <span className={label}>Project</span>
-              <span className="text-muted group-hover:text-foreground">↗</span>
+              <span className="nudge-up-right text-muted group-hover:text-foreground">↗</span>
             </div>
-            <h2 className="mt-6 text-lg font-medium text-foreground">{p.title}</h2>
+            <h2 data-morph="title" className="mt-6 text-lg font-medium text-foreground">
+              {p.title}
+            </h2>
             <p className="mt-1 text-sm leading-relaxed text-muted">{p.description}</p>
             <TechIcons names={p.technologies} className="mt-auto pt-5" />
-          </Link>
+          </ProjectLink>
         ))}
 
         {/* Contact */}
@@ -144,7 +151,8 @@ export default async function Home() {
             <p className="mt-3 text-xl font-medium">Want to work together?</p>
           </div>
           <p className="text-sm opacity-70 group-hover:opacity-100">
-            Say hi → <span className="underline underline-offset-4">{EMAIL}</span>
+            Say hi <span className="nudge-right">→</span>{' '}
+            <span className="underline underline-offset-4">{EMAIL}</span>
           </p>
         </Link>
       </div>

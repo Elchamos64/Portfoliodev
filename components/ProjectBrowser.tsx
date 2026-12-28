@@ -1,7 +1,9 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { bentoGrid, tile } from '@/lib/bento';
+import { animateChange } from '@/lib/motion';
 
 export interface ProjectEntry {
   id: string;
@@ -12,24 +14,40 @@ export interface ProjectEntry {
   card: ReactNode;
 }
 
+interface Filter {
+  tech: string;
+  query: string;
+}
+
+function applyFilter(projects: ProjectEntry[], { tech, query }: Filter) {
+  const q = query.trim().toLowerCase();
+  return projects.filter(
+    (project) =>
+      (tech === 'all' || project.technologies.includes(tech)) &&
+      (!q || project.title.toLowerCase().includes(q) || project.description.toLowerCase().includes(q))
+  );
+}
+
 /** The projects grid with search and technology filters. */
 export default function ProjectBrowser({ projects }: { projects: ProjectEntry[] }) {
-  const [selectedTech, setSelectedTech] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  // What the controls show (updates instantly) and what the grid shows (may animate into place).
+  const [filter, setFilter] = useState<Filter>({ tech: 'all', query: '' });
+  const [applied, setApplied] = useState(filter);
 
   const allTechnologies = useMemo(
     () => Array.from(new Set(projects.flatMap((project) => project.technologies))),
     [projects]
   );
 
-  const query = searchQuery.trim().toLowerCase();
-  const filteredProjects = projects.filter(
-    (project) =>
-      (selectedTech === 'all' || project.technologies.includes(selectedTech)) &&
-      (!query ||
-        project.title.toLowerCase().includes(query) ||
-        project.description.toLowerCase().includes(query))
-  );
+  const filteredProjects = applyFilter(projects, applied);
+
+  const changeFilter = (change: Partial<Filter>) => {
+    const next = { ...filter, ...change };
+    setFilter(next);
+    const ids = (list: ProjectEntry[]) => list.map((project) => project.id).join();
+    if (ids(applyFilter(projects, next)) === ids(applyFilter(projects, filter))) setApplied(next);
+    else animateChange('filter', () => flushSync(() => setApplied(next)));
+  };
 
   const chipClass = (active: boolean) =>
     `rounded-full border px-3 py-1 text-sm ${
@@ -50,8 +68,8 @@ export default function ProjectBrowser({ projects }: { projects: ProjectEntry[] 
           type="search"
           placeholder="Search projects"
           aria-label="Search projects"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          value={filter.query}
+          onChange={(e) => changeFilter({ query: e.target.value })}
           className="mt-5 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted focus:border-foreground focus:outline-none"
         />
 
@@ -60,9 +78,9 @@ export default function ProjectBrowser({ projects }: { projects: ProjectEntry[] 
             {['all', ...allTechnologies].map((tech) => (
               <button
                 key={tech}
-                onClick={() => setSelectedTech(tech)}
-                aria-pressed={selectedTech === tech}
-                className={chipClass(selectedTech === tech)}
+                onClick={() => changeFilter({ tech })}
+                aria-pressed={filter.tech === tech}
+                className={chipClass(filter.tech === tech)}
               >
                 {tech === 'all' ? 'All' : tech}
               </button>
@@ -75,7 +93,8 @@ export default function ProjectBrowser({ projects }: { projects: ProjectEntry[] 
         // An odd one out spans the full row, like on the home page.
         <div
           key={project.id}
-          className={`grid ${
+          style={{ '--card': `card-${project.id}` } as CSSProperties}
+          className={`filter-card grid ${
             filteredProjects.length % 2 === 1 && i === filteredProjects.length - 1
               ? 'sm:col-span-4'
               : 'sm:col-span-2'

@@ -59,11 +59,12 @@ export default function CurrentWeather({ initial }: { initial: Weather | null })
 
   if (!weather) return null;
   const Icon = weatherIcon(weather);
+  const motion = weather.kind === 'clear' && weather.isDay ? 'weather-turn' : 'weather-drift';
 
   return (
     <p className="mt-auto flex items-center gap-2 pt-4 text-sm text-foreground">
       <Tooltip label={weather.description}>
-        <Icon role="img" aria-label={weather.description} className="h-4 w-4 text-muted" />
+        <Icon role="img" aria-label={weather.description} className={`h-4 w-4 text-muted ${motion}`} />
       </Tooltip>
       <span>
         {weather.tempF}°F <span className="text-muted">/ {weather.tempC}°C</span>

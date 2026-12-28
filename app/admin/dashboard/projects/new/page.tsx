@@ -59,7 +59,7 @@ export default function NewProject() {
     <div className="mx-auto max-w-3xl px-5 sm:px-6">
       <AdminHeader title="New project" back={{ href: '/admin/dashboard', label: 'Dashboard' }} />
 
-      <div className="mb-8 rounded-2xl border border-border">
+      <div className="glow [--fill:var(--background)] mb-8 rounded-2xl border border-border">
         <button
           type="button"
           onClick={toggleImport}

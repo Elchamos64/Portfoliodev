@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
 import ProjectImage from '@/components/ProjectImage';
 import AdminEditLink from '@/components/admin/AdminEditLink';
+import ProjectLink from '@/components/motion/ProjectLink';
 import { bentoGrid, tile, tileLabel } from '@/lib/bento';
 import { getProject, getProjects } from '@/lib/projects';
 import { getTech } from '@/lib/tech';
@@ -27,14 +27,21 @@ export default async function ProjectDetail({ params }: { params: Promise<{ id: 
   return (
     <article className="mx-auto max-w-3xl px-5 pt-12 sm:px-6 sm:pt-16">
       <div className={bentoGrid}>
-        <header className={`${tile} sm:col-span-4`}>
+        <header data-project={project._id} data-morph="tile" className={`${tile} sm:col-span-4`}>
           <div className="flex items-center justify-between gap-4">
-            <Link href="/projects" className="text-sm text-muted hover:text-foreground">
+            <ProjectLink
+              projectId={project._id}
+              href="/projects"
+              className="text-sm text-muted hover:text-foreground"
+            >
               ← Projects
-            </Link>
+            </ProjectLink>
             <AdminEditLink projectId={project._id} />
           </div>
-          <h1 className="mt-6 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          <h1
+            data-morph="title"
+            className="mt-6 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
+          >
             {project.title}
           </h1>
           <p className="mt-2 max-w-xl leading-relaxed text-muted">{project.description}</p>
@@ -70,7 +77,7 @@ export default async function ProjectDetail({ params }: { params: Promise<{ id: 
             alt={project.title}
             width={1200}
             height={750}
-            frameClassName="overflow-hidden rounded-2xl border border-border bg-surface-2 sm:col-span-4"
+            frameClassName="glow overflow-hidden rounded-2xl border border-border bg-surface-2 sm:col-span-4"
             className="h-auto w-full object-cover"
           />
         )}

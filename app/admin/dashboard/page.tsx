@@ -29,7 +29,7 @@ function Stat({ label, value, onClick }: { label: string; value: number | string
       <span className="mt-2 block text-2xl font-semibold tabular-nums text-foreground">{value}</span>
     </>
   );
-  const className = 'rounded-2xl border border-border bg-surface p-4 text-left sm:p-5';
+  const className = 'glow rounded-2xl border border-border bg-surface p-4 text-left sm:p-5';
   return onClick ? (
     <button type="button" onClick={onClick} className={`${className} hover:border-foreground`}>
       {body}
@@ -219,7 +219,7 @@ export default function AdminDashboard() {
       />
 
       {githubError && (
-        <p role="alert" className="mb-3 rounded-2xl border border-border bg-surface p-4 text-sm text-foreground sm:px-5">
+        <p role="alert" className="glow mb-3 rounded-2xl border border-border bg-surface p-4 text-sm text-foreground sm:px-5">
           The heatmap may be missing from your home page. {githubError}
         </p>
       )}
@@ -274,7 +274,7 @@ export default function AdminDashboard() {
               No projects yet — create your first one.
             </p>
           ) : (
-            <ul className="divide-y divide-border rounded-2xl border border-border">
+            <ul className="glow [--fill:var(--background)] divide-y divide-border rounded-2xl border border-border">
               {projects.map((project, i) => (
                 <li key={project._id} className="flex gap-3 p-4 sm:gap-4 sm:p-5">
                   <div className="flex flex-col text-muted">
@@ -348,7 +348,7 @@ export default function AdminDashboard() {
               {unreadOnly ? 'All caught up — no unread messages.' : 'No messages yet.'}
             </p>
           ) : (
-            <ul className="divide-y divide-border rounded-2xl border border-border">
+            <ul className="glow [--fill:var(--background)] divide-y divide-border rounded-2xl border border-border">
               {visibleMessages.map((message) => {
                 const isExpanded = expanded === message._id;
                 return (

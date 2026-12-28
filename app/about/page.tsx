@@ -50,7 +50,7 @@ const HOBBIES = [
 export default function About() {
   return (
     <div className="mx-auto max-w-3xl px-5 pt-12 sm:px-6 sm:pt-16">
-      <div className={bentoGrid}>
+      <div className={`${bentoGrid} scroll-reveal`}>
         {/* Intro */}
         <section className={`${tile} sm:col-span-3`}>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
@@ -79,7 +79,8 @@ export default function About() {
         >
           <span className={tileLabel}>Resume</span>
           <span className="text-sm text-foreground">
-            Download PDF <span className="text-muted group-hover:text-foreground">↓</span>
+            Download PDF{' '}
+            <span className="nudge-down text-muted group-hover:text-foreground">↓</span>
           </span>
         </a>
 
@@ -95,7 +96,10 @@ export default function About() {
                   </h2>
                   <p className="flex shrink-0 items-center gap-2 text-sm text-muted">
                     {job.current && (
-                      <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                      <span
+                        className="pulse-dot h-2 w-2 rounded-full bg-emerald-500"
+                        aria-hidden="true"
+                      />
                     )}
                     {job.period}
                   </p>
@@ -143,7 +147,10 @@ export default function About() {
           <p className={tileLabel}>Outside of work</p>
           <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {HOBBIES.map(({ src, alt }) => (
-              <li key={alt} className="relative aspect-square overflow-hidden rounded-xl bg-surface-2">
+              <li
+                key={alt}
+                className="relative aspect-square overflow-hidden rounded-xl bg-surface-2"
+              >
                 <Image
                   src={src}
                   alt={alt}
